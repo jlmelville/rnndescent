@@ -3,6 +3,9 @@
 * `rnnd_knn()` can now import a row-oriented dense double matrix once for
   both the explicit forest and nearest-neighbor descent. This reduces peak
   memory on wide matrices across distance metrics.
+* Default Euclidean `rnnd_build()` calls on a dense double matrix with
+  observations in rows now create the query reference after graph descent,
+  reducing peak build memory.
 
 # rnndescent 0.3.0
 

@@ -13,6 +13,30 @@ test_that("dense row and column graph builds agree on neighbors and RNG", {
   }
 })
 
+test_that("dense row builds retain the same query index as column builds", {
+  set.seed(92)
+  x <- matrix(rnorm(91 * 35), 91, dimnames = list(NULL, paste0("v", 1:35)))
+  build <- function(data, obs, metric, trees) {
+    set.seed(53)
+    rnnd_build(
+      data,
+      k = 9,
+      metric = metric,
+      n_trees = 4,
+      n_search_trees = trees,
+      n_threads = 1,
+      obs = obs
+    )
+  }
+  for (metric in c("cosine", "euclidean", "manhattan")) {
+    for (trees in c(1L, 2L)) {
+      rows <- build(x, "R", metric, trees)
+      cols <- build(t(x), "C", metric, trees)
+      expect_identical(rows, cols)
+    }
+  }
+})
+
 test_that("building and querying an index prepare each feature input once", {
   data <- matrix(as.double(seq_len(24)), nrow = 8)
   original <- x2m

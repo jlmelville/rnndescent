@@ -228,8 +228,10 @@ rnnd_build <- function(
   n_threads <- check_n_threads(n_threads)
   n_search_trees <- check_count(n_search_trees, "n_search_trees")
   data <- x2m(data, obs)
-  if (obs == "R") {
+  # Classed inputs can dispatch their own transpose method.
+  if (obs == "R" && is.object(data)) {
     data <- Matrix::t(data)
+    obs <- "C"
   }
 
   use_hub_tree <- n_search_trees == 1L &&
@@ -241,6 +243,17 @@ rnnd_build <- function(
     tolower(init) %in% "tree" &&
     length(margin) == 1L &&
     tolower(margin) %in% c("auto", "explicit")
+
+  # The hub index needs only the graph from descent. Its double reference
+  # can be materialized after the graph workspace is released.
+  reuse_rows <- use_hub_tree &&
+    obs == "R" &&
+    is.double(data) &&
+    identical(init, "tree") &&
+    (identical(margin, "auto") || identical(margin, "explicit"))
+  if (obs == "R" && !reuse_rows) {
+    data <- Matrix::t(data)
+  }
 
   index <- nnd_knn_prepared(
     data,
@@ -255,6 +268,7 @@ rnnd_build <- function(
       margin = margin
     ),
     ret_forest = !use_hub_tree,
+    obs = if (reuse_rows) "R" else "C",
     n_iters = n_iters,
     delta = delta,
     max_candidates = max_candidates,
@@ -278,6 +292,9 @@ rnnd_build <- function(
     is_prepared = FALSE
   )
 
+  if (reuse_rows) {
+    data <- base::t(data)
+  }
   index$data <- data
   index$original_metric <- metric
   index$use_alt_metric <- use_alt_metric
