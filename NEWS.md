@@ -1,3 +1,9 @@
+# rnndescent (development version)
+
+* `rnnd_knn()` can now import a row-oriented dense double matrix once for
+  both the explicit forest and nearest-neighbor descent. This reduces peak
+  memory on wide matrices across distance metrics.
+
 # rnndescent 0.3.0
 
 ## New features

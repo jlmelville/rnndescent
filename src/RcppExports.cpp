@@ -569,8 +569,8 @@ BEGIN_RCPP
 END_RCPP
 }
 // rnn_rp_tree_knn_explicit
-List rnn_rp_tree_knn_explicit(const NumericMatrix& data, uint32_t nnbrs, const std::string& metric, uint32_t n_trees, uint32_t leaf_size, uint32_t max_tree_depth, bool include_self, bool unzero, bool ret_forest, std::size_t n_threads, bool verbose);
-RcppExport SEXP _rnndescent_rnn_rp_tree_knn_explicit(SEXP dataSEXP, SEXP nnbrsSEXP, SEXP metricSEXP, SEXP n_treesSEXP, SEXP leaf_sizeSEXP, SEXP max_tree_depthSEXP, SEXP include_selfSEXP, SEXP unzeroSEXP, SEXP ret_forestSEXP, SEXP n_threadsSEXP, SEXP verboseSEXP) {
+List rnn_rp_tree_knn_explicit(const NumericMatrix& data, uint32_t nnbrs, const std::string& metric, uint32_t n_trees, uint32_t leaf_size, uint32_t max_tree_depth, bool include_self, bool unzero, bool ret_forest, std::size_t n_threads, bool verbose, Rcpp::Nullable<List> row_descent);
+RcppExport SEXP _rnndescent_rnn_rp_tree_knn_explicit(SEXP dataSEXP, SEXP nnbrsSEXP, SEXP metricSEXP, SEXP n_treesSEXP, SEXP leaf_sizeSEXP, SEXP max_tree_depthSEXP, SEXP include_selfSEXP, SEXP unzeroSEXP, SEXP ret_forestSEXP, SEXP n_threadsSEXP, SEXP verboseSEXP, SEXP row_descentSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::RNGScope rcpp_rngScope_gen;
@@ -585,7 +585,8 @@ BEGIN_RCPP
     Rcpp::traits::input_parameter< bool >::type ret_forest(ret_forestSEXP);
     Rcpp::traits::input_parameter< std::size_t >::type n_threads(n_threadsSEXP);
     Rcpp::traits::input_parameter< bool >::type verbose(verboseSEXP);
-    rcpp_result_gen = Rcpp::wrap(rnn_rp_tree_knn_explicit(data, nnbrs, metric, n_trees, leaf_size, max_tree_depth, include_self, unzero, ret_forest, n_threads, verbose));
+    Rcpp::traits::input_parameter< Rcpp::Nullable<List> >::type row_descent(row_descentSEXP);
+    rcpp_result_gen = Rcpp::wrap(rnn_rp_tree_knn_explicit(data, nnbrs, metric, n_trees, leaf_size, max_tree_depth, include_self, unzero, ret_forest, n_threads, verbose, row_descent));
     return rcpp_result_gen;
 END_RCPP
 }
@@ -1053,7 +1054,7 @@ static const R_CallMethodDef CallEntries[] = {
     {"_rnndescent_rnn_random_knn_query", (DL_FUNC) &_rnndescent_rnn_random_knn_query, 7},
     {"_rnndescent_rnn_logical_random_knn_query", (DL_FUNC) &_rnndescent_rnn_logical_random_knn_query, 7},
     {"_rnndescent_rnn_sparse_random_knn_query", (DL_FUNC) &_rnndescent_rnn_sparse_random_knn_query, 12},
-    {"_rnndescent_rnn_rp_tree_knn_explicit", (DL_FUNC) &_rnndescent_rnn_rp_tree_knn_explicit, 11},
+    {"_rnndescent_rnn_rp_tree_knn_explicit", (DL_FUNC) &_rnndescent_rnn_rp_tree_knn_explicit, 12},
     {"_rnndescent_rnn_sparse_rp_tree_knn_explicit", (DL_FUNC) &_rnndescent_rnn_sparse_rp_tree_knn_explicit, 14},
     {"_rnndescent_rnn_sparse_rp_tree_knn_implicit", (DL_FUNC) &_rnndescent_rnn_sparse_rp_tree_knn_implicit, 14},
     {"_rnndescent_rnn_rp_tree_knn_implicit", (DL_FUNC) &_rnndescent_rnn_rp_tree_knn_implicit, 11},

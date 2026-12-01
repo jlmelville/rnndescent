@@ -453,11 +453,11 @@ rpf_knn_impl <-
     n_threads = 0,
     verbose = FALSE,
     unzero = TRUE,
-    descent_args = NULL
+    descent_args = NULL,
+    row_graph = FALSE
   ) {
     if (is.null(n_trees)) {
-      # data is transposed at this point so n_obs is in the number of columns
-      n_trees <- default_n_trees(ncol(data))
+      n_trees <- default_n_trees(if (row_graph) nrow(data) else ncol(data))
     }
     if (is.null(leaf_size)) {
       leaf_size <- max(10, k)
@@ -483,7 +483,7 @@ rpf_knn_impl <-
       )
     )
 
-    if (!is.null(descent_args)) {
+    if (!row_graph && !is.null(descent_args)) {
       res <- do.call(
         rnn_binary_tree_descent,
         c(
@@ -581,7 +581,8 @@ rpf_knn_impl <-
           ret_forest = ret_forest,
           unzero = unzero,
           n_threads = n_threads,
-          verbose = verbose
+          verbose = verbose,
+          row_descent = descent_args
         )
       }
     }

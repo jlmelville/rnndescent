@@ -921,9 +921,6 @@ rnnd_knn <- function(
   obs <- match.arg(toupper(obs), c("C", "R"))
   n_threads <- check_n_threads(n_threads)
   data <- x2m(data, obs)
-  if (obs == "R") {
-    data <- Matrix::t(data)
-  }
 
   nnd_knn_prepared(
     data,
@@ -938,6 +935,7 @@ rnnd_knn <- function(
       margin = margin
     ),
     ret_forest = FALSE,
+    obs = obs,
     n_iters = n_iters,
     delta = delta,
     max_candidates = max_candidates,
@@ -1392,9 +1390,6 @@ nnd_knn <- function(
     get_actual_metric(use_alt_metric, metric, data, verbose, for_build = TRUE)
 
   data <- x2m(data, obs)
-  if (obs == "R") {
-    data <- Matrix::t(data)
-  }
 
   nnd_knn_impl(
     data = data,
@@ -1412,7 +1407,8 @@ nnd_knn <- function(
     n_threads = n_threads,
     verbose = verbose,
     progress = progress,
-    ret_forest = ret_forest
+    ret_forest = ret_forest,
+    obs = obs
   )
 }
 
@@ -1433,7 +1429,8 @@ nnd_knn_prepared <- function(
   n_threads,
   verbose,
   progress,
-  ret_forest
+  ret_forest,
+  obs = "C"
 ) {
   progress <- match.arg(tolower(progress), c("bar", "dist"))
   check_delta(delta)
@@ -1463,11 +1460,12 @@ nnd_knn_prepared <- function(
     n_threads = n_threads,
     verbose = verbose,
     progress = progress,
-    ret_forest = ret_forest
+    ret_forest = ret_forest,
+    obs = obs
   )
 }
 
-# Inputs are prepared column-oriented data and accepted NND controls.
+# The data have been validated in the orientation given by obs.
 nnd_knn_impl <- function(
   data,
   k,
@@ -1484,9 +1482,25 @@ nnd_knn_impl <- function(
   n_threads,
   verbose,
   progress,
-  ret_forest
+  ret_forest,
+  obs = "C"
 ) {
-  # data must be column-oriented at this point
+  tree_controls <- c("n_trees", "leaf_size", "max_tree_depth", "margin")
+  row_graph <- obs == "R" &&
+    is.double(data) &&
+    is.matrix(data) &&
+    !is.object(data) &&
+    identical(init, "tree") &&
+    !ret_forest &&
+    (is.null(init_args) || is.list(init_args)) &&
+    all(names(init_args) %in% tree_controls) &&
+    (is.null(init_args$margin) ||
+      identical(init_args$margin, "auto") ||
+      identical(init_args$margin, "explicit"))
+  if (obs == "R" && !row_graph) {
+    data <- Matrix::t(data)
+  }
+  n_reference <- if (row_graph) nrow(data) else ncol(data)
   if (!is.character(init) && is.null(k)) {
     k <- ncol(init$idx)
   }
@@ -1494,7 +1508,7 @@ nnd_knn_impl <- function(
     max_candidates <- min(k, 60)
   }
   if (is.null(n_iters)) {
-    n_iters <- max(5, round(log2(ncol(data))))
+    n_iters <- max(5, round(log2(n_reference)))
   }
   nnd_args <- list(
     metric = actual_metric,
@@ -1511,7 +1525,7 @@ nnd_knn_impl <- function(
     if (is.null(k)) {
       stop("Must provide k")
     }
-    check_k(k, ncol(data))
+    check_k(k, n_reference)
     init <- match.arg(tolower(init), c("rand", "tree"))
 
     tsmessage("Initializing neighbors using '", init, "' method")
@@ -1537,7 +1551,12 @@ nnd_knn_impl <- function(
       )
       # Other init_args can override k or data for seeding alone.
       # Keep the general matrix importer for independently configured stages.
-      tree_controls <- c("n_trees", "leaf_size", "max_tree_depth", "margin")
+      if (row_graph) {
+        tree_args$row_graph <- TRUE
+        tree_args$descent_args <- nnd_args
+        res <- do.call(rpf_knn_impl, tree_args)
+        return(finish_nnd_graph(res, k, data, metric, actual_metric, verbose))
+      }
       if (
         is.matrix(data) &&
           is.logical(data) &&

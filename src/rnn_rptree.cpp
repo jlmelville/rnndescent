@@ -345,18 +345,51 @@ auto prepare_initialization_leaves(std::vector<Tree> &full_forest,
   return pack(build_forest(LeafTree{}));
 }
 
+// R stores columns contiguously. Transpose directly into the float rows
+// consumed by the forest, then by leaf scoring and refinement.
+static auto import_observation_rows(const NumericMatrix &data,
+                                    const std::string &metric,
+                                    std::size_t threads) {
+  const auto *source = data.begin();
+  const std::size_t rows = data.nrow(), cols = data.ncol();
+  if (is_probability_metric(metric) &&
+      std::any_of(source, source + data.size(),
+                  [](double x) { return x < 0; })) {
+    Rcpp::stop("metric '" + metric +
+               "' requires non-negative feature values in 'data'");
+  }
+  std::vector<float> result(data.size());
+  constexpr std::size_t tile = 32;
+  auto copy = [&](std::size_t first, std::size_t last) {
+    for (auto base = first; base < last; base += tile) {
+      const auto end = std::min(base + tile, last);
+      for (std::size_t col = 0; col < cols; ++col) {
+        for (auto row = base; row < end; ++row) {
+          result[row * cols + col] =
+              static_cast<float>(source[col * rows + row]);
+        }
+      }
+    }
+  };
+  RParallelExecutor{}.parallel_for(0, rows, copy, threads, tile);
+  return result;
+}
+
 // [[Rcpp::export]]
 List rnn_rp_tree_knn_explicit(const NumericMatrix &data, uint32_t nnbrs,
                               const std::string &metric, uint32_t n_trees,
                               uint32_t leaf_size, uint32_t max_tree_depth,
                               bool include_self, bool unzero = true,
                               bool ret_forest = false,
-                              std::size_t n_threads = 0, bool verbose = false) {
+                              std::size_t n_threads = 0, bool verbose = false,
+                              Rcpp::Nullable<List> row_descent = R_NilValue) {
   using Idx = RNN_DEFAULT_IDX;
   using In = RNN_DEFAULT_IN;
 
-  const std::size_t ndim = data.nrow();
-  auto data_vec = is_probability_metric(metric)
+  const bool rows = row_descent.isNotNull();
+  const std::size_t ndim = rows ? data.ncol() : data.nrow();
+  auto data_vec = rows ? import_observation_rows(data, metric, n_threads)
+                  : is_probability_metric(metric)
                       ? r_to_vec_for_probability<In>(data, metric)
                       : r_to_vec<In>(data);
 
@@ -368,41 +401,65 @@ List rnn_rp_tree_knn_explicit(const NumericMatrix &data, uint32_t nnbrs,
                                           leaf_size, max_tree_depth, n_threads,
                                           verbose, executor);
   };
-  auto [leaf_array, max_leaf_size] = prepare_initialization_leaves(
-      rp_forest, build_forest, ret_forest, leaf_size, verbose);
+  auto leaves = prepare_initialization_leaves(rp_forest, build_forest,
+                                              ret_forest, leaf_size, verbose);
 
   RPProgress knn_progress(verbose);
 
-  auto neighbor_heap = [&](const auto &leaves, std::size_t width) {
-    if (metric == "cosine") {
-      const rnndescent::CosineSelfDistance<rnndescent::CosineBuildStage::leaf>
-          distance(std::move(data_vec), ndim);
+  using LeafCosine =
+      rnndescent::CosineSelfDistance<rnndescent::CosineBuildStage::leaf>;
+  auto leaf_heap = [&](const auto &distance) {
+    auto score = [&](const auto &...batch) {
+      return tdoann::init_rp_tree(distance, leaves.first, leaves.second, nnbrs,
+                                  include_self, n_threads, knn_progress,
+                                  executor, batch...);
+    };
+    if constexpr (std::is_same_v<std::decay_t<decltype(distance)>,
+                                 LeafCosine>) {
       const auto kernel = distance.batch_kernel();
-      return tdoann::init_rp_tree(distance, leaves, width, nnbrs, include_self,
-                                  n_threads, knn_progress, executor,
-                                  kernel.evaluate);
+      return score(kernel.evaluate);
+    } else {
+      if (!ret_forest && n_threads > 1 && metric == "sqeuclidean" &&
+          distance.get_nx() > 0) {
+        using Kernel = rnndescent::DenseDistanceFour<RNN_DEFAULT_DIST, Idx>;
+        const auto *reference = &*distance.get_x(0);
+        return score([reference, ndim](Idx anchor,
+                                       const Kernel::Targets &targets) {
+          return Kernel::run<rnndescent::DenseBatchMetric::squared_euclidean>(
+              reference, ndim, anchor, targets);
+        });
+      }
+      return score();
     }
+  };
 
+  if (rows) {
+    auto seed_graph = [&](const auto &distance) {
+      auto heap = leaf_heap(distance);
+      decltype(leaves.first){}.swap(leaves.first);
+      return heap_to_r(heap, n_threads, knn_progress, executor);
+    };
+    if (metric == "cosine") {
+      LeafCosine distance(std::move(data_vec), ndim);
+      auto seed = seed_graph(distance);
+      auto refinement = std::move(distance).refinement();
+      const auto kernel = refinement.batch_kernel();
+      return refine_dense_tree(refinement, ndim, seed, metric,
+                               List(row_descent), n_threads, verbose, &kernel);
+    }
     auto distance =
         create_self_distance_calculator(std::move(data_vec), ndim, metric);
-    if (!ret_forest && n_threads > 1 && metric == "sqeuclidean" &&
-        distance.get_nx() > 0) {
-      using Kernel = rnndescent::DenseDistanceFour<RNN_DEFAULT_DIST, Idx>;
-      const auto *reference = &*distance.get_x(0);
-      const auto calculate_four =
-          [reference, ndim](Idx anchor, const Kernel::Targets &targets) {
-            return Kernel::run<rnndescent::DenseBatchMetric::squared_euclidean>(
-                reference, ndim, anchor, targets);
-          };
-      return tdoann::init_rp_tree(distance, leaves, width, nnbrs, include_self,
-                                  n_threads, knn_progress, executor,
-                                  calculate_four);
-    }
-    return tdoann::init_rp_tree(distance, leaves, width, nnbrs, include_self,
-                                n_threads, knn_progress, executor);
-  }(leaf_array, max_leaf_size);
-  auto nn_list =
-      heap_to_r(neighbor_heap, n_threads, knn_progress, executor, unzero);
+    auto seed = seed_graph(distance);
+    return refine_dense_tree(distance, ndim, seed, metric, List(row_descent),
+                             n_threads, verbose);
+  }
+
+  // A standalone forest can release the features before allocating its R graph.
+  auto heap = metric == "cosine"
+                  ? leaf_heap(LeafCosine(std::move(data_vec), ndim))
+                  : leaf_heap(create_self_distance_calculator(
+                        std::move(data_vec), ndim, metric));
+  auto nn_list = heap_to_r(heap, n_threads, knn_progress, executor, unzero);
   if (ret_forest) {
     auto search_forest =
         tdoann::convert_rp_forest(rp_forest, data.ncol(), ndim);

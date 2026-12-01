@@ -1,3 +1,18 @@
+test_that("dense row and column graph builds agree on neighbors and RNG", {
+  set.seed(37)
+  x <- matrix(rnorm(67 * 35), 67, 35)
+  x[1, ] <- 0
+  x[2, ] <- x[3, ]
+  build <- function(data, metric, obs) {
+    set.seed(41)
+    g <- rnnd_knn(data, k = 8, metric = metric, obs = obs, n_threads = 1)
+    list(graph = g, rng = .Random.seed)
+  }
+  for (metric in c("cosine", "euclidean", "manhattan", "dot")) {
+    expect_identical(build(x, metric, "R"), build(t(x), metric, "C"))
+  }
+})
+
 test_that("building and querying an index prepare each feature input once", {
   data <- matrix(as.double(seq_len(24)), nrow = 8)
   original <- x2m

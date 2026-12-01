@@ -200,6 +200,37 @@ auto batch_kernel(const std::string &metric, const float *data,
 }
 } // namespace
 
+List refine_dense_tree(const DenseDistance &distance, std::size_t ndim,
+                       const List &seed, const std::string &metric,
+                       const List &controls, std::size_t n_threads,
+                       bool verbose, const BatchDistance *cosine) {
+  const IntegerMatrix idx = seed["idx"];
+  const NumericMatrix dist = seed["dist"];
+  const uint32_t n_iters = controls["n_iters"];
+  if (verbose) {
+    // The R graph builder emits these two updates as message conditions.
+    const Rcpp::Function message = Rcpp::Environment::base_env()["message"];
+    if (std::find(idx.begin(), idx.end(), 0) != idx.end()) {
+      message(timestamp(), " Warning: initialization failed to find ",
+              idx.ncol(), " neighbors for all points");
+    }
+    const auto threads =
+        n_threads > 0 ? " using " + std::to_string(n_threads) + " threads" : "";
+    message(timestamp(), " Running nearest neighbor descent for ", n_iters,
+            " iterations", threads);
+  }
+  BatchDistance kernel;
+  if (!cosine && n_threads > 0 && distance.get_nx() > 0) {
+    kernel = batch_kernel(metric, &*distance.get_x(0), ndim);
+  }
+  return nn_descent_impl(distance, idx, dist,
+                         Rcpp::as<std::size_t>(controls["max_candidates"]),
+                         n_iters, controls["delta"], controls["low_memory"],
+                         controls["weight_by_degree"], n_threads, verbose,
+                         Rcpp::as<std::string>(controls["progress_type"]),
+                         false, cosine ? cosine : &kernel);
+}
+
 // [[Rcpp::export]]
 List rnn_descent(const NumericMatrix &data, const IntegerMatrix &nn_idx,
                  const NumericMatrix &nn_dist, const std::string &metric,

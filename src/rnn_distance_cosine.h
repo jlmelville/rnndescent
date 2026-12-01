@@ -38,6 +38,11 @@ public:
       : Base(std::move(data), dimension, tdoann::cosine<float, Iterator>),
         norms(cosine_norms(x.data(), nx, ndim)) {}
 
+  auto refinement() && {
+    return CosineSelfDistance<CosineBuildStage::refinement>(std::move(x), ndim,
+                                                            std::move(norms));
+  }
+
   auto batch_kernel() const -> BatchDistance {
     return {[this](RNN_DEFAULT_IDX p, const BatchDistance::Targets &targets) {
       auto scores = BatchDistance::run<DenseBatchMetric::raw_dot>(
@@ -77,6 +82,12 @@ public:
   }
 
 private:
+  template <CosineBuildStage> friend class CosineSelfDistance;
+  CosineSelfDistance(std::vector<float> &&data, std::size_t dimension,
+                     std::vector<float> &&cached_norms)
+      : Base(std::move(data), dimension, tdoann::cosine<float, Iterator>),
+        norms(std::move(cached_norms)) {}
+
   static auto cosine_norms(const float *data, std::size_t count,
                            std::size_t dimension) -> std::vector<float> {
     std::vector<float> norms(count);
