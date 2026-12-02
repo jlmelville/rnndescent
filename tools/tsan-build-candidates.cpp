@@ -161,7 +161,10 @@ void check_binary_updates() {
     tdoann::NNDHeap<float, Index> expected(rows, 4);
     auto actual = expected;
     tdoann::LowMemParallelLocalJoin<float, Index> serial(distance);
-    rnndescent::BinaryDirectJoin<float, Index> direct(distance);
+    auto score = [&](Index p, auto visit, auto emit) {
+      visit([&](Index q) { emit(q, distance.calculate(p, q)); });
+    };
+    rnndescent::DirectJoin<float, Index, decltype(score)> direct(score, 2048);
     for (int round = 0; round < 2; ++round) {
       const auto n =
           serial.execute(expected, fresh, old, progress, workers, executor);

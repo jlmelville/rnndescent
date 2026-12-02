@@ -48,6 +48,7 @@ template <typename Out, typename Idx> class ParallelLocalJoin {
 
 public:
   using Update = std::tuple<Idx, Idx, Out>;
+  static constexpr std::size_t window_size = 16384;
 
   virtual ~ParallelLocalJoin() = default;
 
@@ -107,7 +108,7 @@ protected:
     auto after_local_join = [&](std::size_t begin, std::size_t end) {
       num_updates += apply(begin, end);
     };
-    ExecutionParams exec_params{16384};
+    ExecutionParams exec_params{window_size};
     dispatch_work(worker, after_local_join, current_graph.n_points, n_threads,
                   exec_params, progress.get_base_progress(), executor);
     return num_updates;

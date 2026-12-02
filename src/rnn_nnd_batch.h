@@ -14,7 +14,6 @@
 #include <utility>
 
 #include "rnn_distance_batch.h"
-#include "rnn_nnd_route.h"
 #include "tdoann/nndescent.h"
 #include "tdoann/nndparallel.h"
 
@@ -77,10 +76,10 @@ template <typename Out, typename Idx, bool Cached>
 class DenseParallelLocalJoin
     : public std::conditional_t<Cached,
                                 tdoann::CacheParallelLocalJoin<Out, Idx>,
-                                RoutedLowMemParallelLocalJoin<Out, Idx>> {
+                                tdoann::LowMemParallelLocalJoin<Out, Idx>> {
   using Join =
       std::conditional_t<Cached, tdoann::CacheParallelLocalJoin<Out, Idx>,
-                         RoutedLowMemParallelLocalJoin<Out, Idx>>;
+                         tdoann::LowMemParallelLocalJoin<Out, Idx>>;
   using Heap = tdoann::NNDHeap<Out, Idx>;
   using Candidates = tdoann::NNHeap<Out, Idx>;
   DenseDistanceFour<Out, Idx> kernel;
@@ -101,15 +100,6 @@ public:
         Join::execute(graph, new_nbrs, old_nbrs, new_nbrs.n_nbrs, begin, end);
       }
     };
-    if constexpr (!Cached) {
-      if (n_threads > 1) {
-        return this->dispatch_candidates(
-            graph, progress, n_threads, executor, generate,
-            [&](std::size_t begin, std::size_t end) {
-              return this->apply_routed(graph, begin, end, n_threads, executor);
-            });
-      }
-    }
     return this->dispatch_candidates(graph, progress, n_threads, executor,
                                      generate);
   }

@@ -6,6 +6,9 @@
 * Default Euclidean `rnnd_build()` calls on a dense double matrix with
   observations in rows now create the query reference after graph descent,
   reducing peak build memory.
+* Parallel low-memory descent on dense numeric data now sends proposed
+  neighbors directly to the workers that update each row, reducing peak
+  memory during graph construction.
 * Accepted spellings of tree initialization and explicit margins now use the
   same graph and index construction paths, including the single Euclidean
   hub tree for abbreviated arguments. Parallel hub-tree construction can

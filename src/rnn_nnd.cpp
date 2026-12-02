@@ -117,9 +117,25 @@ List refine_from_heap(
                                  parallel_rand, n_threads, executor);
     };
 
-    if (packed_binary && low_memory && n_threads > 1) {
-      rnndescent::BinaryDirectJoin<Out, Idx> local_join(distance);
-      build(local_join);
+    if ((packed_binary || dense_kernel) && low_memory && n_threads > 1) {
+      const auto window =
+          packed_binary ? 2048
+                        : tdoann::ParallelLocalJoin<Out, Idx>::window_size;
+      auto direct = [&](auto score) {
+        rnndescent::DirectJoin<Out, Idx, decltype(score)> join(score, window);
+        build(join);
+      };
+      if (dense_kernel && dense_kernel->evaluate) {
+        direct([&](Idx p, auto visit, auto emit) {
+          rnndescent::score_candidates(
+              *dense_kernel, distance, p, visit, [](Idx) { return false; },
+              emit);
+        });
+      } else {
+        direct([&](Idx p, auto visit, auto emit) {
+          visit([&](Idx q) { emit(q, distance.calculate(p, q)); });
+        });
+      }
     } else if (dense_kernel && low_memory) {
       rnndescent::DenseParallelLocalJoin<Out, Idx, false> local_join(
           *dense_kernel, distance);
