@@ -234,23 +234,17 @@ rnnd_build <- function(
     obs <- "C"
   }
 
+  init <- normalize_nnd_init(init)
   use_hub_tree <- n_search_trees == 1L &&
     identical(metric, "euclidean") &&
     is.matrix(data) &&
     is.numeric(data) &&
-    is.character(init) &&
-    length(init) == 1L &&
-    tolower(init) %in% "tree" &&
-    length(margin) == 1L &&
-    tolower(margin) %in% c("auto", "explicit")
+    identical(init, "tree") &&
+    (is.null(margin) || find_margin_method(margin, metric, data) == "explicit")
 
   # The hub index needs only the graph from descent. Its double reference
   # can be materialized after the graph workspace is released.
-  reuse_rows <- use_hub_tree &&
-    obs == "R" &&
-    is.double(data) &&
-    identical(init, "tree") &&
-    (identical(margin, "auto") || identical(margin, "explicit"))
+  reuse_rows <- use_hub_tree && obs == "R" && is.double(data)
   if (obs == "R" && !reuse_rows) {
     data <- Matrix::t(data)
   }
@@ -944,7 +938,7 @@ rnnd_knn <- function(
     k = k,
     metric = metric,
     use_alt_metric = use_alt_metric,
-    init = init,
+    init = normalize_nnd_init(init),
     init_args = list(
       n_trees = n_trees,
       leaf_size = leaf_size,
@@ -1413,7 +1407,7 @@ nnd_knn <- function(
     k = k,
     metric = metric,
     actual_metric = actual_metric,
-    init = init,
+    init = normalize_nnd_init(init),
     init_args = init_args,
     n_iters = n_iters,
     max_candidates = max_candidates,
@@ -1512,8 +1506,7 @@ nnd_knn_impl <- function(
     (is.null(init_args) || is.list(init_args)) &&
     all(names(init_args) %in% tree_controls) &&
     (is.null(init_args$margin) ||
-      identical(init_args$margin, "auto") ||
-      identical(init_args$margin, "explicit"))
+      find_margin_method(init_args$margin, metric, data) == "explicit")
   if (obs == "R" && !row_graph) {
     data <- Matrix::t(data)
   }
@@ -1543,8 +1536,6 @@ nnd_knn_impl <- function(
       stop("Must provide k")
     }
     check_k(k, n_reference)
-    init <- match.arg(tolower(init), c("rand", "tree"))
-
     tsmessage("Initializing neighbors using '", init, "' method")
     if (init == "tree") {
       if (is.list(init_args)) {

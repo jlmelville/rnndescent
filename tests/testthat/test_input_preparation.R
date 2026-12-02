@@ -37,6 +37,31 @@ test_that("dense row builds retain the same query index as column builds", {
   }
 })
 
+test_that("equivalent tree arguments reuse dense rows for graphs and indexes", {
+  data <- matrix(as.double(seq_len(128)), ncol = 4)
+  original <- rnn_rp_tree_knn_explicit
+  fused <- FALSE
+  local_mocked_bindings(
+    rnn_rp_tree_knn_explicit = function(..., row_descent = NULL) {
+      fused <<- !is.null(row_descent)
+      original(..., row_descent = row_descent)
+    },
+    .package = "rnndescent"
+  )
+  for (build in list(rnnd_knn, rnnd_build)) {
+    run <- function(init, margin) {
+      set.seed(731)
+      build(data, k = 5, init = init, margin = margin, n_trees = 2)
+    }
+    expected <- run("tree", "auto")
+    for (args in list(c("TREE", "AUTO"), c("Tr", "Exp"))) {
+      fused <- FALSE
+      expect_identical(run(args[1L], args[2L]), expected)
+      expect_true(fused)
+    }
+  }
+})
+
 test_that("building and querying an index prepare each feature input once", {
   data <- matrix(as.double(seq_len(24)), nrow = 8)
   original <- x2m

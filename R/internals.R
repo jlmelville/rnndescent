@@ -329,6 +329,10 @@ get_reference_graph_k <- function(reference_graph) {
   ncol(reference_graph$idx)
 }
 
+normalize_nnd_init <- function(init) {
+  if (is.character(init)) match.arg(tolower(init), c("rand", "tree")) else init
+}
+
 find_margin_method <- function(margin, metric, data) {
   margin <- match.arg(tolower(margin), c("auto", "explicit", "implicit"))
   if (margin %in% c("explicit", "implicit")) {

@@ -371,12 +371,8 @@ public:
   auto make_tree(std::size_t workers, const CheckInterrupt &check_interrupt)
       -> tdoann::SearchTree<In, Idx> {
     std::iota(order.begin(), order.end(), Idx{0});
-    // Leave small builds on the serial path to avoid thread startup costs.
-    constexpr std::size_t min_parallel_elements = 8 * 1024 * 1024;
-    if (workers > 1 && max_depth != 0 &&
-        order.size() > std::max(queue_cutoff, leaf_size) &&
-        data.size() >= min_parallel_elements) {
-      const auto subtree_rows = std::max(queue_cutoff, leaf_size);
+    const auto subtree_rows = std::max(queue_cutoff, leaf_size);
+    if (workers > 1 && max_depth != 0 && order.size() > subtree_rows) {
       const auto max_workers = (order.size() - 1) / subtree_rows + 1;
       return build_parallel(std::min(workers, max_workers), check_interrupt);
     }

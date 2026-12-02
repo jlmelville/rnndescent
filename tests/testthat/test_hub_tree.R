@@ -64,9 +64,9 @@ test_that("dense Euclidean indexes use the hub tree for one explicit search tree
 })
 
 test_that("parallel hub construction preserves serial splits and leaf order", {
-  # Use a shallow, wide tree to exercise parallel construction cheaply.
+  # The root can give separate subtrees to two workers even with one feature.
   degree <- seq_len(1025L)
-  data <- matrix(rep(degree, each = 8192L), nrow = 8192L)
+  data <- matrix(as.double(degree), nrow = 1L)
   build <- function(threads) {
     rnn_hub_forest_build(data, degree, "sqeuclidean", 30L, 2L, threads)
   }
