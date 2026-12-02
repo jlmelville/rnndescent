@@ -10,6 +10,11 @@
   [`rnnd_build()`](https://jlmelville.github.io/rnndescent/reference/rnnd_build.md)
   calls on a dense double matrix with observations in rows now create
   the query reference after graph descent, reducing peak build memory.
+- Accepted spellings of tree initialization and explicit margins now use
+  the same graph and index construction paths, including the single
+  Euclidean hub tree for abbreviated arguments. Parallel hub-tree
+  construction can share subtrees across workers regardless of feature
+  count.
 
 ## rnndescent 0.3.0
 

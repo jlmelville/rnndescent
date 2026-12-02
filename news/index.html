@@ -60,6 +60,7 @@
 <ul><li>
 <code><a href="../reference/rnnd_knn.html">rnnd_knn()</a></code> can now import a row-oriented dense double matrix once for both the explicit forest and nearest-neighbor descent. This reduces peak memory on wide matrices across distance metrics.</li>
 <li>Default Euclidean <code><a href="../reference/rnnd_build.html">rnnd_build()</a></code> calls on a dense double matrix with observations in rows now create the query reference after graph descent, reducing peak build memory.</li>
+<li>Accepted spellings of tree initialization and explicit margins now use the same graph and index construction paths, including the single Euclidean hub tree for abbreviated arguments. Parallel hub-tree construction can share subtrees across workers regardless of feature count.</li>
 </ul></div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="0.3.0" id="rnndescent-030">rnndescent 0.3.0<a class="anchor" aria-label="anchor" href="#rnndescent-030"></a></h2><p class="text-muted">CRAN release: 2026-11-26</p>
