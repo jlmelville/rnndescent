@@ -231,9 +231,11 @@ public:
 
   auto contains(Idx row, Idx index) const -> bool {
     auto start = idx.begin() + detail::heap_row_offset(row, n_nbrs);
-    auto end = start + n_nbrs;
-
-    return std::find(start, end, index) != end;
+    std::uint32_t found = 0;
+    for (std::size_t j = 0; j < n_nbrs; ++j) {
+      found |= start[j] == index;
+    }
+    return found != 0;
   }
 
   // returns true if either p or q would accept a neighbor with distance dist
