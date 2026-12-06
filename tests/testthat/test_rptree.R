@@ -224,6 +224,33 @@ test_that("shared Euclidean splits preserve neighbors under translation", {
   expect_identical(forest(x, 3L), original)
 })
 
+test_that("zero-padded RP splits preserve the dense seed graph at the cutoff", {
+  set.seed(543L)
+  x <- matrix(0, nrow = 272L, ncol = 4096L)
+  # Exactly one eighth nonzero. Dropping eight zero columns crosses the cutoff
+  # while keeping the projections and 64-row local subtree size the same.
+  nonzero <- sample.int(nrow(x) * 4088L, length(x) %/% 8L)
+  x[nonzero] <- rnorm(length(nonzero))
+  dense <- x[, seq_len(4088L)]
+
+  seed_graph <- function(data, metric) {
+    set.seed(201L)
+    dqrng::dqset.seed(201L)
+    rpf_knn(
+      data,
+      k = 8L,
+      metric = metric,
+      use_alt_metric = FALSE,
+      n_threads = 4L,
+      n_trees = 5L,
+      leaf_size = 12L
+    )
+  }
+  for (metric in c("cosine", "euclidean", "sqeuclidean")) {
+    expect_identical(seed_graph(x, metric), seed_graph(dense, metric))
+  }
+})
+
 test_that("shared angular splits preserve leaf order across worker counts", {
   set.seed(308L)
   # At 1025 features the shared scan defers nodes with at most 255 rows.

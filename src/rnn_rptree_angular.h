@@ -13,6 +13,7 @@
 #include <tuple>
 
 #include "rnn_distance_batch.h"
+#include "rnn_rptree_packed.h"
 #include "rnn_rptree_shared.h"
 
 namespace rnndescent::shared_forest {
@@ -25,10 +26,25 @@ inline std::size_t local_subtree_rows(std::size_t dimension,
 
 constexpr uint32_t no_plane = std::numeric_limits<uint32_t>::max();
 
+struct DenseProjectionRow {
+  const float *data;
+  std::size_t ndim;
+
+  float margin(const float *normal, float offset) const {
+    return tdoann::sum_feature_products(normal, normal + ndim, data, offset,
+                                        std::multiplies<>{});
+  }
+
+  auto four(const std::array<const float *, 4> &normals) const {
+    return DenseDistanceFour<float, std::size_t>::blocked_four<
+        DenseBatchMetric::raw_dot>(data, normals, ndim);
+  }
+};
+
 // A row owns its plane IDs during projection. Replace each active ID with its
 // split decision in place so partitioning needs no second row-by-tree buffer.
-template <typename Idx>
-void project_angular_row(const float *row, std::size_t dimension,
+template <typename Row, typename Idx>
+void project_angular_row(const Row &row,
                          const std::vector<Plane<float, Idx>> &planes,
                          uint32_t *slots, std::size_t n_trees) {
   std::array<const float *, 4> normals;
@@ -41,8 +57,7 @@ void project_angular_row(const float *row, std::size_t dimension,
     normals[used] = planes[slots[tree]].normal.data();
     sides[used++] = &slots[tree];
     if (used == normals.size()) {
-      const auto margins = DenseDistanceFour<float, Idx>::template blocked_four<
-          DenseBatchMetric::raw_dot>(row, normals, dimension);
+      const auto margins = row.four(normals);
       for (std::size_t j = 0; j < used; ++j) {
         *sides[j] = margin_side(margins[j]);
       }
@@ -50,8 +65,7 @@ void project_angular_row(const float *row, std::size_t dimension,
     }
   }
   for (std::size_t j = 0; j < used; ++j) {
-    *sides[j] = margin_side(tdoann::sum_feature_products(
-        normals[j], normals[j] + dimension, row, 0.0f, std::multiplies<>{}));
+    *sides[j] = margin_side(row.margin(normals[j], 0.0f));
   }
 }
 
@@ -70,6 +84,7 @@ auto build_compact(const std::vector<float> &data, std::size_t ndim,
   };
   const auto n = data.size() / ndim;
   const auto local_rows = local_subtree_rows(ndim, leaf_size);
+  const auto packed = pack_projection_rows(data, ndim, threads, executor);
   provider.initialize();
   progress.set_n_iters(1);
   progress.set_n_batches(2);
@@ -80,6 +95,15 @@ auto build_compact(const std::vector<float> &data, std::size_t ndim,
     frontier[t].rows.resize(n);
     std::iota(frontier[t].rows.begin(), frontier[t].rows.end(), Idx{0});
   }
+
+  auto split_plane = [&](const Members &members, auto &rng) {
+    if constexpr (Angular) {
+      return std::make_pair(
+          tdoann::angular_split_plane(data, ndim, members, rng), 0.0f);
+    } else {
+      return tdoann::euclidean_split_plane(data, ndim, members, rng);
+    }
+  };
 
   uint64_t first_stream = 1;
   if (n > local_rows) {
@@ -102,14 +126,8 @@ auto build_compact(const std::vector<float> &data, std::size_t ndim,
             const auto &node = frontier[active[i]];
             auto &plane = planes[i];
             plane.rng = provider.get_parallel_instance(first_stream + i);
-            if constexpr (Angular) {
-              plane.normal = tdoann::angular_split_plane(data, ndim, node.rows,
-                                                         *plane.rng);
-            } else {
-              std::tie(plane.normal, plane.offset) =
-                  tdoann::euclidean_split_plane(data, ndim, node.rows,
-                                                *plane.rng);
-            }
+            std::tie(plane.normal, plane.offset) =
+                split_plane(node.rows, *plane.rng);
             for (const auto p : node.rows) {
               slots[p * n_trees + node.tree] = static_cast<uint32_t>(i);
             }
@@ -117,24 +135,31 @@ auto build_compact(const std::vector<float> &data, std::size_t ndim,
           progress, executor);
       first_stream += active.size();
 
+      auto project = [&](const auto &row, uint32_t *row_slots) {
+        if constexpr (Angular) {
+          project_angular_row(row, planes, row_slots, n_trees);
+        } else {
+          for (std::size_t t = 0; t < n_trees; ++t) {
+            auto &id = row_slots[t];
+            if (id != no_plane) {
+              const auto &plane = planes[id];
+              id = margin_side(row.margin(plane.normal.data(), plane.offset));
+            }
+          }
+        }
+      };
       constexpr std::size_t tile = 64;
       run_jobs((n + tile - 1) / tile, threads,
                [&](std::size_t block) {
-                 for (auto p = block * tile;
-                      p < std::min(n, (block + 1) * tile); ++p) {
-                   const auto *row = data.data() + p * ndim;
+                 const auto first = block * tile;
+                 const auto last = std::min(n, first + tile);
+                 for (auto p = first; p < last; ++p) {
                    auto *row_slots = slots.data() + p * n_trees;
-                   if constexpr (Angular) {
-                     project_angular_row(row, ndim, planes, row_slots, n_trees);
+                   if (packed.empty()) {
+                     project(DenseProjectionRow{data.data() + p * ndim, ndim},
+                             row_slots);
                    } else {
-                     for (std::size_t t = 0; t < n_trees; ++t) {
-                       auto &id = row_slots[t];
-                       if (id != no_plane) {
-                         const auto &plane = planes[id];
-                         id = margin_side(tdoann::projection_margin(
-                             plane.normal, row, plane.offset));
-                       }
-                     }
+                     project(packed[p], row_slots);
                    }
                  }
                },
@@ -180,9 +205,26 @@ auto build_compact(const std::vector<float> &data, std::size_t ndim,
       [&](std::size_t i) {
         const auto &node = frontier[i];
         auto rng = provider.get_parallel_instance(first_stream + i);
-        constexpr auto split =
-            Angular ? tdoann::angular_random_projection_split<float, Idx>
-                    : tdoann::euclidean_random_projection_split<float, Idx>;
+        auto split = [&](const auto &, std::size_t, const Members &members,
+                         auto &stream) {
+          std::vector<float> normal;
+          float offset;
+          std::tie(normal, offset) = split_plane(members, stream);
+          Members left, right;
+          if (packed.empty()) {
+            tdoann::split_indices(data, ndim, members, normal, offset, left,
+                                  right, stream);
+          } else {
+            partition_projected_rows(
+                members,
+                [&](Idx p) {
+                  return margin_side(packed[p].margin(normal.data(), offset));
+                },
+                left, right, stream);
+          }
+          return std::make_tuple(std::move(left), std::move(right),
+                                 std::move(normal), offset);
+        };
         tdoann::make_tree_recursive(data, ndim, node.rows, subtrees[i], *rng,
                                     split, leaf_size, max_depth - node.depth);
       },
