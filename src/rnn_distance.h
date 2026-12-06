@@ -184,6 +184,13 @@ r_to_vec_for_probability(const Input &data, const std::string &metric,
   return result;
 }
 
+inline auto dense_build_rows(const Rcpp::NumericMatrix &data,
+                             const std::string &metric) {
+  return is_probability_metric(metric)
+             ? r_to_vec_for_probability<RNN_DEFAULT_IN>(data, metric)
+             : r_to_vec<RNN_DEFAULT_IN>(data);
+}
+
 inline void validate_haversine_ndim(std::size_t ndim,
                                     const std::string &metric) {
   if (metric == "haversine" && ndim != 2) {

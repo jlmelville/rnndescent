@@ -1497,6 +1497,7 @@ nnd_knn_impl <- function(
   obs = "C"
 ) {
   tree_controls <- c("n_trees", "leaf_size", "max_tree_depth", "margin")
+  data <- dense_build_input(data, actual_metric)
   row_graph <- obs == "R" &&
     is.double(data) &&
     is.matrix(data) &&
@@ -1559,8 +1560,12 @@ nnd_knn_impl <- function(
       )
       # Other init_args can override k or data for seeding alone.
       # Keep the general matrix importer for independently configured stages.
-      if (row_graph) {
-        tree_args$row_graph <- TRUE
+      normalized_tree <- is.matrix(data) &&
+        is.numeric(data) &&
+        uses_normalized_build_rows(actual_metric) &&
+        all(names(init_args) %in% tree_controls)
+      if (row_graph || normalized_tree) {
+        tree_args$row_graph <- row_graph
         tree_args$descent_args <- nnd_args
         res <- do.call(rpf_knn_impl, tree_args)
         return(finish_nnd_graph(res, k, data, metric, actual_metric, verbose))

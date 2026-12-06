@@ -133,8 +133,8 @@ rnn_sparse_random_knn_query <- function(ref_ind, ref_ptr, ref_data, query_ind, q
     .Call(`_rnndescent_rnn_sparse_random_knn_query`, ref_ind, ref_ptr, ref_data, query_ind, query_ptr, query_data, ndim, nnbrs, metric, order_by_distance, n_threads, verbose)
 }
 
-rnn_rp_tree_knn_explicit <- function(data, nnbrs, metric, n_trees, leaf_size, max_tree_depth, include_self, unzero = TRUE, ret_forest = FALSE, n_threads = 0L, verbose = FALSE, row_descent = NULL) {
-    .Call(`_rnndescent_rnn_rp_tree_knn_explicit`, data, nnbrs, metric, n_trees, leaf_size, max_tree_depth, include_self, unzero, ret_forest, n_threads, verbose, row_descent)
+rnn_rp_tree_knn_explicit <- function(data, nnbrs, metric, n_trees, leaf_size, max_tree_depth, include_self, unzero = TRUE, ret_forest = FALSE, n_threads = 0L, verbose = FALSE, row_descent = NULL, obs_rows = TRUE) {
+    .Call(`_rnndescent_rnn_rp_tree_knn_explicit`, data, nnbrs, metric, n_trees, leaf_size, max_tree_depth, include_self, unzero, ret_forest, n_threads, verbose, row_descent, obs_rows)
 }
 
 rnn_sparse_rp_tree_knn_explicit <- function(ind, ptr, data, ndim, nnbrs, metric, n_trees, leaf_size, max_tree_depth, include_self, unzero = TRUE, ret_forest = FALSE, n_threads = 0L, verbose = FALSE) {
@@ -145,8 +145,8 @@ rnn_sparse_rp_tree_knn_implicit <- function(ind, ptr, data, ndim, nnbrs, metric,
     .Call(`_rnndescent_rnn_sparse_rp_tree_knn_implicit`, ind, ptr, data, ndim, nnbrs, metric, n_trees, leaf_size, max_tree_depth, include_self, unzero, ret_forest, n_threads, verbose)
 }
 
-rnn_rp_tree_knn_implicit <- function(data, nnbrs, metric, n_trees, leaf_size, max_tree_depth, include_self, unzero = TRUE, ret_forest = FALSE, n_threads = 0L, verbose = FALSE) {
-    .Call(`_rnndescent_rnn_rp_tree_knn_implicit`, data, nnbrs, metric, n_trees, leaf_size, max_tree_depth, include_self, unzero, ret_forest, n_threads, verbose)
+rnn_rp_tree_knn_implicit <- function(data, nnbrs, metric, n_trees, leaf_size, max_tree_depth, include_self, unzero = TRUE, ret_forest = FALSE, n_threads = 0L, verbose = FALSE, descent = NULL) {
+    .Call(`_rnndescent_rnn_rp_tree_knn_implicit`, data, nnbrs, metric, n_trees, leaf_size, max_tree_depth, include_self, unzero, ret_forest, n_threads, verbose, descent)
 }
 
 rnn_logical_rp_tree_knn_implicit <- function(data, nnbrs, metric, n_trees, leaf_size, max_tree_depth, include_self, unzero = TRUE, ret_forest = FALSE, n_threads = 0L, verbose = FALSE) {

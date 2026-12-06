@@ -440,6 +440,23 @@ default_n_trees <- function(n_obs) {
   min(32, 5 + as.integer(round(n_obs^0.25)))
 }
 
+uses_normalized_build_rows <- function(metric) {
+  metric %in% c("correlation", "hellinger", "alternative-hellinger")
+}
+
+# These metrics use numeric feature values even when supplied as logicals.
+dense_build_input <- function(data, metric) {
+  if (
+    is.logical(data) && is.matrix(data) && uses_normalized_build_rows(metric)
+  ) {
+    if (anyNA(data)) {
+      stop("Logical feature values must not be NA")
+    }
+    storage.mode(data) <- "double"
+  }
+  data
+}
+
 # called by rpf_knn and nnd_knn
 rpf_knn_impl <-
   function(
@@ -471,6 +488,7 @@ rpf_knn_impl <-
     max_tree_depth <- check_count(max_tree_depth, "max_tree_depth", min = 0L)
 
     margin <- find_margin_method(margin, metric, data)
+    data <- dense_build_input(data, actual_metric)
 
     tsmessage(
       thread_msg(
@@ -487,7 +505,7 @@ rpf_knn_impl <-
       )
     )
 
-    if (!row_graph && !is.null(descent_args)) {
+    if (is.logical(data) && !is.null(descent_args)) {
       res <- do.call(
         rnn_binary_tree_descent,
         c(
@@ -546,7 +564,8 @@ rpf_knn_impl <-
           ret_forest = ret_forest,
           unzero = unzero,
           n_threads = n_threads,
-          verbose = verbose
+          verbose = verbose,
+          descent = descent_args
         )
       }
     } else {
@@ -586,7 +605,8 @@ rpf_knn_impl <-
           unzero = unzero,
           n_threads = n_threads,
           verbose = verbose,
-          row_descent = descent_args
+          row_descent = descent_args,
+          obs_rows = row_graph
         )
       }
     }
