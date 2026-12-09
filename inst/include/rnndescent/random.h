@@ -29,8 +29,8 @@
 
 #include "convert_seed.h"
 #include "dqrng_generator.h"
+#include <boost/random/uniform_real_distribution.hpp>
 #include <dqrng.h>
-#include <dqrng_distribution.h>
 #include <pcg_random.hpp>
 
 #include "dqsample.h"
@@ -83,7 +83,7 @@ struct TauRand : public tdoann::RandomGenerator {
 };
 
 struct PcgRand : public tdoann::RandomGenerator {
-  dqrng::uniform_distribution dist;
+  boost::random::uniform_real_distribution<double> dist;
   pcg64 prng;
 
   PcgRand(uint64_t seed, uint64_t seed2) : dist(0.0, 1.0), prng(seed, seed2) {}
