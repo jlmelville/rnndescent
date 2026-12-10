@@ -116,12 +116,10 @@ are not allowed.</p></dd>
 
 
 <dt id="arg-k">k<a class="anchor" aria-label="anchor" href="#arg-k"></a></dt>
-<dd><p>Number of nearest neighbors to build the index for. You can specify
-a different number when running <code>rnnd_query</code>, but the index is calibrated
-using this value so it's recommended to set <code>k</code> according to the likely
-number of neighbors you will want to retrieve. Optional if <code>init</code> is
-specified, in which case <code>k</code> can be inferred from the <code>init</code> data. If you
-do both, then the specified version of <code>k</code> will take precedence.</p></dd>
+<dd><p>Number of neighbors per observation in the training graph.
+Defaults to 30. With an initial graph list, set <code>k = NULL</code> to use the
+number of columns in <code>init$idx</code>. Choose a width close to the number of
+neighbors you expect to retrieve. Each query can request a different <code>k</code>.</p></dd>
 
 
 <dt id="arg-metric">metric<a class="anchor" aria-label="anchor" href="#arg-metric"></a></dt>
@@ -188,23 +186,14 @@ Set <code>use_alt_metric = FALSE</code> to use ordinary Jaccard for queries.</p>
 
 
 <dt id="arg-init">init<a class="anchor" aria-label="anchor" href="#arg-init"></a></dt>
-<dd><p>Name of the initialization strategy or initial <code>data</code> neighbor
-graph to optimize. One of:</p><ul><li><p><code>"rand"</code> random initialization (the default).</p></li>
-<li><p><code>"tree"</code> use the random projection tree method of Dasgupta and Freund
-(2008).</p></li>
-<li><p>a pre-calculated neighbor graph. A list containing:</p><ul><li><p><code>idx</code> an <code>n</code> by <code>k</code> matrix containing the nearest neighbor indices.</p></li>
-<li><p><code>dist</code> (optional) an <code>n</code> by <code>k</code> matrix containing the nearest
-neighbor distances. If the input distances are omitted, they will be
-calculated for you.'</p></li>
-</ul></li>
-</ul><p>If <code>k</code> and <code>init</code> are specified as arguments to this function, and the
-number of neighbors provided in <code>init</code> is not equal to <code>k</code> then:</p><ul><li><p>if <code>k</code> is smaller, only the <code>k</code> closest values in <code>init</code> are retained.</p></li>
-<li><p>if <code>k</code> is larger, then random neighbors will be chosen to fill <code>init</code> to
-the size of <code>k</code>. Note that there is no checking if any of the random
-neighbors are duplicates of what is already in <code>init</code> so effectively fewer
-than <code>k</code> neighbors may be chosen for some observations under these
-circumstances.</p></li>
-</ul></dd>
+<dd><p>How to initialize the training graph. The default, <code>"tree"</code>,
+finds candidate neighbors with a random projection forest using <code>margin</code>.
+Use <code>"rand"</code> for random neighbors, or supply a graph list with an <code>idx</code>
+matrix and optional <code>dist</code> matrix. Each row gives one observation's
+neighbors in order of increasing distance. Supplied distances use the
+requested <code>metric</code>. Omit <code>dist</code> to calculate them from <code>data</code>.
+If the graph is wider than <code>k</code>, only the first <code>k</code> columns are used.
+If it is narrower, random neighbors fill the remaining slots.</p></dd>
 
 
 <dt id="arg-n-trees">n_trees<a class="anchor" aria-label="anchor" href="#arg-n-trees"></a></dt>
@@ -215,11 +204,8 @@ of observations in <code>data</code>. Only used if <code>init = "tree"</code>.</
 
 
 <dt id="arg-leaf-size">leaf_size<a class="anchor" aria-label="anchor" href="#arg-leaf-size"></a></dt>
-<dd><p>The maximum number of items that can appear in a leaf. This
-value should be chosen to match the expected number of neighbors you will
-want to retrieve when running queries (e.g. if you want find 50 nearest
-neighbors set <code>leaf_size = 50</code>) and should not be set to a value smaller
-than <code>10</code>. Only used if <code>init = "tree"</code>.</p></dd>
+<dd><p>Target maximum number of observations in a tree leaf.
+Defaults to the larger of 10 and <code>k</code>. Only used if <code>init = "tree"</code>.</p></dd>
 
 
 <dt id="arg-max-tree-depth">max_tree_depth<a class="anchor" aria-label="anchor" href="#arg-max-tree-depth"></a></dt>
@@ -234,23 +220,11 @@ initialization inappropriate. Only used if <code>init = "tree"</code>.</p></dd>
 
 
 <dt id="arg-margin">margin<a class="anchor" aria-label="anchor" href="#arg-margin"></a></dt>
-<dd><p>A character string specifying the method used to  assign points
-to one side of the hyperplane or the other. Possible values are:</p><ul><li><p><code>"explicit"</code> categorizes all distance metrics as either Euclidean or
-Angular (Euclidean after normalization), explicitly calculates a hyperplane
-and offset, and then calculates the margin based on the dot product with
-the hyperplane.</p></li>
-<li><p><code>"implicit"</code> calculates the distance from a point to each of the
-points defining the normal vector. The margin is calculated by comparing
-the two distances: the point is assigned to the side of the hyperplane that
-the normal vector point with the closest distance belongs to.</p></li>
-<li><p><code>"auto"</code> (the default) picks the margin method depending on whether a
-binary-specific <code>metric</code> such as <code>"bhammming"</code> is chosen, in which case
-<code>"implicit"</code> is used, and <code>"explicit"</code> otherwise: binary-specific metrics
-involve storing the data in a way that isn't very efficient for the
-<code>"explicit"</code> method and the binary-specific metric is usually a lot faster
-than the generic equivalent such that the cost of two distance calculations
-for the margin method is still faster.</p></li>
-</ul><p>Only used if <code>init = "tree"</code>.</p></dd>
+<dd><p>How a tree assigns observations to a side of a split.
+<code>"explicit"</code> uses a stored hyperplane and offset. <code>"implicit"</code> compares
+distances to the two observations that define the split. The default,
+<code>"auto"</code>, uses implicit margins for dense logical data with a packed
+binary metric such as <code>"hamming"</code>, and explicit margins otherwise.</p></dd>
 
 
 <dt id="arg-n-iters">n_iters<a class="anchor" aria-label="anchor" href="#arg-n-iters"></a></dt>
@@ -371,7 +345,10 @@ usage.</p></dd>
 </ul></li>
 <li><p>Other list items are intended only for internal use by other functions
 such as <code><a href="rnnd_query.html">rnnd_query()</a></code>.</p></li>
-</ul></div>
+</ul><p>The index includes the reference data and can be saved with
+<code><a href="https://rdrr.io/r/base/readRDS.html" class="external-link">base::saveRDS()</a></code> and restored with <code><a href="https://rdrr.io/r/base/readRDS.html" class="external-link">base::readRDS()</a></code>. If you only
+need it for queries, you can remove <code>graph</code> before saving it.</p>
+    </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
     <p>The process of k-nearest neighbor graph construction using Random Projection
@@ -403,7 +380,7 @@ Recognition</em>
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>
-    <div class="dont-index"><p><code><a href="rnnd_query.html">rnnd_query()</a></code></p></div>
+    <div class="dont-index"><p><code><a href="rnnd_query.html">rnnd_query()</a></code>, <code><a href="rnnd_prepare.html">rnnd_prepare()</a></code></p></div>
     </div>
 
     <div class="section level2">

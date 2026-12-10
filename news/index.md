@@ -2,6 +2,10 @@
 
 ## rnndescent (development version)
 
+- [`rnnd_build()`](https://jlmelville.github.io/rnndescent/reference/rnnd_build.md)
+  now rejects out-of-range `diversify_prob` and
+  `pruning_degree_multiplier` values before building the training graph
+  or drawing random numbers.
 - [`rnnd_knn()`](https://jlmelville.github.io/rnndescent/reference/rnnd_knn.md)
   can now import a row-oriented dense double matrix once for both the
   explicit forest and nearest-neighbor descent. This reduces peak memory

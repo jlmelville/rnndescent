@@ -140,17 +140,19 @@ help you tune <code>epsilon</code>.</p></dd>
 
 
 <dt id="arg-max-search-fraction">max_search_fraction<a class="anchor" aria-label="anchor" href="#arg-max-search-fraction"></a></dt>
-<dd><p>Maximum fraction of the reference data to search.
-This is a value between 0 (search none of the reference data) and 1 (search
-all of the data if necessary). This works in conjunction with <code>epsilon</code> and
-will terminate the search early if the specified fraction of the reference
-data has been searched. Default is 1.</p></dd>
+<dd><p>Maximum fraction of reference observations to
+score per query during graph traversal. The default is 1. At 0, the
+search returns the starting neighbors. Finding those starting neighbors
+and filling any empty slots takes place before this budget applies.</p></dd>
 
 
 <dt id="arg-init">init<a class="anchor" aria-label="anchor" href="#arg-init"></a></dt>
-<dd><p>An optional matrix of <code>k</code> initial nearest neighbors for each
-query point. A prepared index requires <code>init = NULL</code> and uses its search
-forest to initialize the query.</p></dd>
+<dd><p>Starting neighbors for each query. By default an ordinary
+index uses its stored search forest, or random neighbors if it has no
+forest. To choose the starting points, supply a matrix of reference
+indices, a graph list with <code>idx</code> and optional <code>dist</code>, or a compatible
+random projection forest. A prepared index uses its own forest and
+requires <code>init = NULL</code>.</p></dd>
 
 
 <dt id="arg-n-threads">n_threads<a class="anchor" aria-label="anchor" href="#arg-n-threads"></a></dt>
@@ -172,8 +174,8 @@ usage.</p></dd>
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
-    <p>the approximate nearest neighbor index, a list containing:</p><ul><li><p><code>idx</code> an n by k matrix containing the nearest neighbor indices.</p></li>
-<li><p><code>dist</code> an n by k matrix containing the nearest neighbor distances.</p></li>
+    <p>A neighbor graph with two matrices and one row per query.</p><ul><li><p><code>idx</code> contains the 1-based indices of the neighbors in the reference data.</p></li>
+<li><p><code>dist</code> contains their distances in the requested metric.</p></li>
 </ul></div>
     <div class="section level2">
     <h2 id="references">References<a class="anchor" aria-label="anchor" href="#references"></a></h2>

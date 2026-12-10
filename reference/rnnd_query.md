@@ -78,17 +78,19 @@ rnnd_query(
 
 - max_search_fraction:
 
-  Maximum fraction of the reference data to search. This is a value
-  between 0 (search none of the reference data) and 1 (search all of the
-  data if necessary). This works in conjunction with `epsilon` and will
-  terminate the search early if the specified fraction of the reference
-  data has been searched. Default is 1.
+  Maximum fraction of reference observations to score per query during
+  graph traversal. The default is 1. At 0, the search returns the
+  starting neighbors. Finding those starting neighbors and filling any
+  empty slots takes place before this budget applies.
 
 - init:
 
-  An optional matrix of `k` initial nearest neighbors for each query
-  point. A prepared index requires `init = NULL` and uses its search
-  forest to initialize the query.
+  Starting neighbors for each query. By default an ordinary index uses
+  its stored search forest, or random neighbors if it has no forest. To
+  choose the starting points, supply a matrix of reference indices, a
+  graph list with `idx` and optional `dist`, or a compatible random
+  projection forest. A prepared index uses its own forest and requires
+  `init = NULL`.
 
 - n_threads:
 
@@ -109,11 +111,12 @@ rnnd_query(
 
 ## Value
 
-the approximate nearest neighbor index, a list containing:
+A neighbor graph with two matrices and one row per query.
 
-- `idx` an n by k matrix containing the nearest neighbor indices.
+- `idx` contains the 1-based indices of the neighbors in the reference
+  data.
 
-- `dist` an n by k matrix containing the nearest neighbor distances.
+- `dist` contains their distances in the requested metric.
 
 ## References
 

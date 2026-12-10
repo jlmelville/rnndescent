@@ -223,11 +223,10 @@ graph_knn_query(
 
 - max_search_fraction:
 
-  Maximum fraction of the reference data to search. This is a value
-  between 0 (search none of the reference data) and 1 (search all of the
-  data if necessary). This works in conjunction with `epsilon` and will
-  terminate the search early if the specified fraction of the reference
-  data has been searched. Default is 1.
+  Maximum fraction of reference observations to score per query during
+  graph traversal. The default is 1. At 0, the search returns the
+  starting neighbors. Finding those starting neighbors and filling any
+  empty slots takes place before this budget applies.
 
 - use_alt_metric:
 
@@ -306,11 +305,11 @@ iris_ref_graph <- nnd_knn(iris_ref, k = 4)
 iris_query_nn <- graph_knn_query(iris_query, iris_ref, iris_ref_graph,
   k = 4, metric = "euclidean", verbose = TRUE
 )
-#> 06:03:16 Using alt metric 'sqeuclidean' for 'euclidean'
-#> 06:03:16 Initializing from random neighbors
-#> 06:03:16 Generating random k-nearest neighbor graph from reference with k = 4
-#> 06:03:16 Searching nearest neighbor graph with epsilon = 0.1 and max_search_fraction = 1
-#> 06:03:16 Finished
+#> 07:30:49 Using alt metric 'sqeuclidean' for 'euclidean'
+#> 07:30:49 Initializing from random neighbors
+#> 07:30:49 Generating random k-nearest neighbor graph from reference with k = 4
+#> 07:30:49 Searching nearest neighbor graph with epsilon = 0.1 and max_search_fraction = 1
+#> 07:30:49 Finished
 
 # A more complete example, converting the initial knn into a search graph
 # and using a filtered random projection forest to initialize the search

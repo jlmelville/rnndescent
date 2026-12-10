@@ -81,10 +81,9 @@ iris_odd <- iris[seq_len(nrow(iris)) %% 2 == 1, ]
 iris_index <- rnnd_build(iris_even, k = 5)
 ```
 
-The index is also a list but with a lot more components (none of which
-are intended for manual examination), apart from the neighbor graph
-which can be found under the `graph` component in the same format as the
-return value of `rnnd_knn`:
+The index contains the reference data and everything needed to query it.
+Its `graph` component gives the training neighbors in the same format as
+[`rnnd_knn()`](https://jlmelville.github.io/rnndescent/reference/rnnd_knn.md):
 
 ``` r
 
@@ -135,18 +134,6 @@ lapply(iris_odd_nn, function(x) {
 #> [3,] 0.1414213 0.1732050 0.2236066 0.2449488 0.2449488
 ```
 
-If you’ll query the same index repeatedly, use
-[`rnnd_prepare()`](https://jlmelville.github.io/rnndescent/reference/rnnd_prepare.md)
-once and pass the returned handle to
-[`rnnd_query()`](https://jlmelville.github.io/rnndescent/reference/rnnd_query.md).
-See
-[`?rnnd_prepare`](https://jlmelville.github.io/rnndescent/reference/rnnd_prepare.md)
-for supported indexes.
-
-You don’t need to keep the data that was used to build the index around,
-because internally, the index stores that (that’s one of the reasons the
-index can get large).
-
 Another use for `rnnd_query` is to improve the quality of a k-nearest
 neighbor graph. We are using for a `query` the same data we used to
 build `iris_index` and specifying via the `init` parameter the knn graph
@@ -192,6 +179,45 @@ on this can be found in the
 [hubness](https://jlmelville.github.io/rnndescent/articles/hubness.md)
 vignette and a more ambitious dataset is covered in the [FMNIST
 article](https://jlmelville.github.io/rnndescent/articles/fmnist-example.html).
+
+## Save an index and use it again
+
+Save the list returned by
+[`rnnd_build()`](https://jlmelville.github.io/rnndescent/reference/rnnd_build.md)
+to query it in a later R session. If you have finished using the
+training neighbors, you can drop `$graph` before saving. The index
+stores a separate graph for searching.
+
+``` r
+
+iris_index$graph <- NULL
+index_file <- tempfile(fileext = ".rds")
+saveRDS(iris_index, index_file)
+```
+
+Read the saved index and pass it directly to
+[`rnnd_query()`](https://jlmelville.github.io/rnndescent/reference/rnnd_query.md).
+For repeated batches,
+[`rnnd_prepare()`](https://jlmelville.github.io/rnndescent/reference/rnnd_prepare.md)
+copies a compatible index into native memory once. Reuse that handle for
+each batch in the current session. In a new session, create a fresh
+handle from the saved list.
+
+``` r
+
+restored <- readRDS(index_file)
+neighbors <- rnnd_query(restored, iris_odd[1:5, ], k = 5)
+
+prepared <- rnnd_prepare(restored)
+batch1 <- rnnd_query(prepared, iris_odd[1:5, ], k = 5)
+batch2 <- rnnd_query(prepared, iris_odd[6:10, ], k = 5)
+```
+
+Use the ordinary index if you supply starting neighbors through `init`
+or built the index without a search forest. Preparation supports
+explicit forests for dense numeric data, implicit forests for packed
+logical data, and either margin for sparse data. Both forms accept `k`,
+`epsilon` and `max_search_fraction` on each query.
 
 ## Parallelism
 
