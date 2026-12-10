@@ -54,15 +54,17 @@ prevent excessive run time. Default is 0.1. If you set \code{verbose = TRUE},
 statistics of the number of distance calculations will be logged which can
 help you tune \code{epsilon}.}
 
-\item{max_search_fraction}{Maximum fraction of the reference data to search.
-This is a value between 0 (search none of the reference data) and 1 (search
-all of the data if necessary). This works in conjunction with \code{epsilon} and
-will terminate the search early if the specified fraction of the reference
-data has been searched. Default is 1.}
+\item{max_search_fraction}{Maximum fraction of reference observations to
+score per query during graph traversal. The default is 1. At 0, the
+search returns the starting neighbors. Finding those starting neighbors
+and filling any empty slots takes place before this budget applies.}
 
-\item{init}{An optional matrix of \code{k} initial nearest neighbors for each
-query point. A prepared index requires \code{init = NULL} and uses its search
-forest to initialize the query.}
+\item{init}{Starting neighbors for each query. By default an ordinary
+index uses its stored search forest, or random neighbors if it has no
+forest. To choose the starting points, supply a matrix of reference
+indices, a graph list with \code{idx} and optional \code{dist}, or a compatible
+random projection forest. A prepared index uses its own forest and
+requires \code{init = NULL}.}
 
 \item{n_threads}{Number of threads to use.}
 
@@ -76,10 +78,10 @@ already column-oriented will save some memory and (a small amount of) CPU
 usage.}
 }
 \value{
-the approximate nearest neighbor index, a list containing:
+A neighbor graph with two matrices and one row per query.
 \itemize{
-\item \code{idx} an n by k matrix containing the nearest neighbor indices.
-\item \code{dist} an n by k matrix containing the nearest neighbor distances.
+\item \code{idx} contains the 1-based indices of the neighbors in the reference data.
+\item \code{dist} contains their distances in the requested metric.
 }
 }
 \description{

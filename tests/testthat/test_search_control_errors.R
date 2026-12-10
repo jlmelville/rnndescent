@@ -14,3 +14,21 @@ test_that("search pruning rejects invalid degree and probability values", {
     )
   }
 })
+
+test_that("invalid pruning controls leave the build RNG state untouched", {
+  data <- matrix(seq_len(24), ncol = 2)
+  set.seed(731)
+  dqrng::dqset.seed(731)
+  r_state <- .Random.seed
+  dq_state <- dqrng::dqrng_get_state()
+
+  expect_error(rnnd_build(data, k = 3, diversify_prob = 2), "diversify_prob")
+  expect_identical(.Random.seed, r_state)
+  expect_identical(dqrng::dqrng_get_state(), dq_state)
+  expect_error(
+    rnnd_build(data, k = 3, pruning_degree_multiplier = 0),
+    "pruning_degree_multiplier"
+  )
+  expect_identical(.Random.seed, r_state)
+  expect_identical(dqrng::dqrng_get_state(), dq_state)
+})

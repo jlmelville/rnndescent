@@ -156,11 +156,10 @@ prevent excessive run time. Default is 0.1. If you set \code{verbose = TRUE},
 statistics of the number of distance calculations will be logged which
 can help you tune \code{epsilon}.}
 
-\item{max_search_fraction}{Maximum fraction of the reference data to search.
-This is a value between 0 (search none of the reference data) and 1 (search
-all of the data if necessary). This works in conjunction with \code{epsilon} and
-will terminate the search early if the specified fraction of the reference
-data has been searched. Default is 1.}
+\item{max_search_fraction}{Maximum fraction of reference observations to
+score per query during graph traversal. The default is 1. At 0, the
+search returns the starting neighbors. Finding those starting neighbors
+and filling any empty slots takes place before this budget applies.}
 
 \item{use_alt_metric}{If \code{TRUE}, use faster metrics that maintain the
 ordering of distances internally (e.g. squared Euclidean distances if using

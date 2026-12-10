@@ -38,8 +38,8 @@ matrix first (otherwise you will get the slower dense numerical version).
 Numeric feature values must be finite: \code{NA}, \code{NaN}, \code{Inf} and \code{-Inf}
 are not allowed.}
 
-\item{k}{Number of nearest neighbors to return. Optional if \code{init} is
-specified.}
+\item{k}{Number of neighbors per observation. Defaults to 30. With an
+initial graph list, set \code{k = NULL} to use the number of columns in \code{init$idx}.}
 
 \item{metric}{Type of distance calculation to use. One of:
 \itemize{
@@ -108,42 +108,22 @@ Euclidean distance internally and return distances in the requested metric.
 With \code{metric = "jaccard"} and a dense logical matrix, construction uses
 ordinary packed Jaccard.}
 
-\item{init}{Name of the initialization strategy or initial \code{data} neighbor
-graph to optimize. One of:
-\itemize{
-\item \code{"rand"} random initialization (the default).
-\item \code{"tree"} use the random projection tree method of Dasgupta and Freund
-(2008).
-\item a pre-calculated neighbor graph. A list containing:
-\itemize{
-\item \code{idx} an \code{n} by \code{k} matrix containing the nearest neighbor indices.
-\item \code{dist} (optional) an \code{n} by \code{k} matrix containing the nearest
-neighbor distances. If the input distances are omitted, they will be
-calculated for you.'
-}
-}
-
-If \code{k} and \code{init} are specified as arguments to this function, and the
-number of neighbors provided in \code{init} is not equal to \code{k} then:
-\itemize{
-\item if \code{k} is smaller, only the \code{k} closest values in \code{init} are retained.
-\item if \code{k} is larger, then random neighbors will be chosen to fill \code{init} to
-the size of \code{k}. Note that there is no checking if any of the random
-neighbors are duplicates of what is already in \code{init} so effectively fewer
-than \code{k} neighbors may be chosen for some observations under these
-circumstances.
-}}
+\item{init}{How to initialize the training graph. The default, \code{"tree"},
+finds candidate neighbors with a random projection forest using \code{margin}.
+Use \code{"rand"} for random neighbors, or supply a graph list with an \code{idx}
+matrix and optional \code{dist} matrix. Each row gives one observation's
+neighbors in order of increasing distance. Supplied distances use the
+requested \code{metric}. Omit \code{dist} to calculate them from \code{data}.
+If the graph is wider than \code{k}, only the first \code{k} columns are used.
+If it is narrower, random neighbors fill the remaining slots.}
 
 \item{n_trees}{The number of trees to use in the RP forest. A larger number
 will give more accurate results at the cost of a longer computation time.
 The default of \code{NULL} means that the number is chosen based on the number
 of observations in \code{data}. Only used if \code{init = "tree"}.}
 
-\item{leaf_size}{The maximum number of items that can appear in a leaf. This
-value should be chosen to match the expected number of neighbors you will
-want to retrieve when running queries (e.g. if you want find 50 nearest
-neighbors set \code{leaf_size = 50}) and should not be set to a value smaller
-than \code{10}. Only used if \code{init = "tree"}.}
+\item{leaf_size}{Target maximum number of observations in a tree leaf.
+Defaults to the larger of 10 and \code{k}. Only used if \code{init = "tree"}.}
 
 \item{max_tree_depth}{The maximum depth of the tree to build (default = 200).
 If the maximum tree depth is exceeded then the leaf size of a tree may
@@ -154,27 +134,11 @@ not help: it may be that there is something unusual about the distribution
 of your data set under your chose \code{metric} that makes a tree-based
 initialization inappropriate. Only used if \code{init = "tree"}.}
 
-\item{margin}{A character string specifying the method used to  assign points
-to one side of the hyperplane or the other. Possible values are:
-\itemize{
-\item \code{"explicit"} categorizes all distance metrics as either Euclidean or
-Angular (Euclidean after normalization), explicitly calculates a hyperplane
-and offset, and then calculates the margin based on the dot product with
-the hyperplane.
-\item \code{"implicit"} calculates the distance from a point to each of the
-points defining the normal vector. The margin is calculated by comparing
-the two distances: the point is assigned to the side of the hyperplane that
-the normal vector point with the closest distance belongs to.
-\item \code{"auto"} (the default) picks the margin method depending on whether a
-binary-specific \code{metric} such as \code{"bhammming"} is chosen, in which case
-\code{"implicit"} is used, and \code{"explicit"} otherwise: binary-specific metrics
-involve storing the data in a way that isn't very efficient for the
-\code{"explicit"} method and the binary-specific metric is usually a lot faster
-than the generic equivalent such that the cost of two distance calculations
-for the margin method is still faster.
-}
-
-Only used if \code{init = "tree"}.}
+\item{margin}{How a tree assigns observations to a side of a split.
+\code{"explicit"} uses a stored hyperplane and offset. \code{"implicit"} compares
+distances to the two observations that define the split. The default,
+\code{"auto"}, uses implicit margins for dense logical data with a packed
+binary metric such as \code{"hamming"}, and explicit margins otherwise.}
 
 \item{n_iters}{Number of iterations of nearest neighbor descent to carry out.
 By default, this will be chosen based on the number of observations in
@@ -226,10 +190,10 @@ already column-oriented will save some memory and (a small amount of) CPU
 usage.}
 }
 \value{
-the approximate nearest neighbor index, a list containing:
+A neighbor graph with two matrices and one row per observation.
 \itemize{
-\item \code{idx} an n by k matrix containing the nearest neighbor indices.
-\item \code{dist} an n by k matrix containing the nearest neighbor distances.
+\item \code{idx} contains the 1-based indices of the neighbors.
+\item \code{dist} contains their distances in the requested metric.
 }
 }
 \description{

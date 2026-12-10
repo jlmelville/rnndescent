@@ -123,25 +123,11 @@ not help: it may be that there is something unusual about the distribution
 of your data set under your chose \code{metric} that makes a tree-based
 initialization inappropriate.}
 
-\item{margin}{A character string specifying the method used to  assign points
-to one side of the hyperplane or the other. Possible values are:
-\itemize{
-\item \code{"explicit"} categorizes all distance metrics as either Euclidean or
-Angular (Euclidean after normalization), explicitly calculates a hyperplane
-and offset, and then calculates the margin based on the dot product with
-the hyperplane.
-\item \code{"implicit"} calculates the distance from a point to each of the
-points defining the normal vector. The margin is calculated by comparing
-the two distances: the point is assigned to the side of the hyperplane that
-the normal vector point with the closest distance belongs to.
-\item \code{"auto"} (the default) picks the margin method depending on whether a
-binary-specific \code{metric} such as \code{"bhammming"} is chosen, in which case
-\code{"implicit"} is used, and \code{"explicit"} otherwise: binary-specific metrics
-involve storing the data in a way that isn't very efficient for the
-\code{"explicit"} method and the binary-specific metric is usually a lot faster
-than the generic equivalent such that the cost of two distance calculations
-for the margin method is still faster.
-}}
+\item{margin}{How a tree assigns observations to a side of a split.
+\code{"explicit"} uses a stored hyperplane and offset. \code{"implicit"} compares
+distances to the two observations that define the split. The default,
+\code{"auto"}, uses implicit margins for dense logical data with a packed
+binary metric such as \code{"hamming"}, and explicit margins otherwise.}
 
 \item{n_threads}{Number of threads to use.}
 

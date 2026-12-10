@@ -52,23 +52,11 @@
 #'   for future querying (via [rpf_knn_query()]) and filtering
 #'   (via [rpf_filter()]). By default this is `FALSE`. Setting this to `TRUE`
 #'   will change the output list to be nested (see the `Value` section below).
-#' @param margin A character string specifying the method used to  assign points
-#'   to one side of the hyperplane or the other. Possible values are:
-#'   - `"explicit"` categorizes all distance metrics as either Euclidean or
-#'   Angular (Euclidean after normalization), explicitly calculates a hyperplane
-#'   and offset, and then calculates the margin based on the dot product with
-#'   the hyperplane.
-#'   - `"implicit"` calculates the distance from a point to each of the
-#'   points defining the normal vector. The margin is calculated by comparing
-#'   the two distances: the point is assigned to the side of the hyperplane that
-#'   the normal vector point with the closest distance belongs to.
-#'   - `"auto"` (the default) picks the margin method depending on whether a
-#'   binary-specific `metric` such as `"bhammming"` is chosen, in which case
-#'   `"implicit"` is used, and `"explicit"` otherwise: binary-specific metrics
-#'   involve storing the data in a way that isn't very efficient for the
-#'   `"explicit"` method and the binary-specific metric is usually a lot faster
-#'   than the generic equivalent such that the cost of two distance calculations
-#'   for the margin method is still faster.
+#' @param margin How a tree assigns observations to a side of a split.
+#'   `"explicit"` uses a stored hyperplane and offset. `"implicit"` compares
+#'   distances to the two observations that define the split. The default,
+#'   `"auto"`, uses implicit margins for dense logical data with a packed
+#'   binary metric such as `"hamming"`, and explicit margins otherwise.
 #' @param n_threads Number of threads to use.
 #' @param verbose If `TRUE`, log information to the console.
 #' @param obs set to `"C"` to indicate that the input `data` orientation stores
@@ -207,23 +195,7 @@ rpf_knn <- function(
 #'   not help: it may be that there is something unusual about the distribution
 #'   of your data set under your chose `metric` that makes a tree-based
 #'   initialization inappropriate.
-#' @param margin A character string specifying the method used to  assign points
-#'   to one side of the hyperplane or the other. Possible values are:
-#'   - `"explicit"` categorizes all distance metrics as either Euclidean or
-#'   Angular (Euclidean after normalization), explicitly calculates a hyperplane
-#'   and offset, and then calculates the margin based on the dot product with
-#'   the hyperplane.
-#'   - `"implicit"` calculates the distance from a point to each of the
-#'   points defining the normal vector. The margin is calculated by comparing
-#'   the two distances: the point is assigned to the side of the hyperplane that
-#'   the normal vector point with the closest distance belongs to.
-#'   - `"auto"` (the default) picks the margin method depending on whether a
-#'   binary-specific `metric` such as `"bhammming"` is chosen, in which case
-#'   `"implicit"` is used, and `"explicit"` otherwise: binary-specific metrics
-#'   involve storing the data in a way that isn't very efficient for the
-#'   `"explicit"` method and the binary-specific metric is usually a lot faster
-#'   than the generic equivalent such that the cost of two distance calculations
-#'   for the margin method is still faster.
+#' @inheritParams rpf_knn
 #' @param n_threads Number of threads to use.
 #' @param verbose If `TRUE`, log information to the console.
 #' @param obs set to `"C"` to indicate that the input `data` orientation stores
