@@ -148,7 +148,7 @@ rpf_knn <- function(
 
   if (metric != actual_metric) {
     res$dist <-
-      apply_alt_metric_correction(metric, res$dist, is_sparse(data))
+      apply_alt_metric_correction(metric, res$dist)
   }
   tsmessage("Finished")
   res
@@ -553,11 +553,7 @@ rpf_knn_query_impl <- function(
 
   if (forest$use_alt_metric) {
     res$dist <-
-      apply_alt_metric_correction(
-        forest$original_metric,
-        res$dist,
-        is_sparse(reference)
-      )
+      apply_alt_metric_correction(forest$original_metric, res$dist)
   }
   tsmessage("Finished")
   res

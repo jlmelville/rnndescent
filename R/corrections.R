@@ -1,5 +1,5 @@
 # Cosine and trueangular retain negative similarities with plain calculations.
-find_sparse_alt_metric <- function(metric) {
+find_alt_metric <- function(metric) {
   switch(
     metric,
     euclidean = "sqeuclidean",
@@ -10,38 +10,8 @@ find_sparse_alt_metric <- function(metric) {
   )
 }
 
-find_dense_alt_metric <- function(metric) {
-  switch(
-    metric,
-    euclidean = "sqeuclidean",
-    dot = "alternative-dot",
-    hellinger = "alternative-hellinger",
-    jaccard = "alternative-jaccard",
-    metric
-  )
-}
-
-find_alt_metric <- function(metric, is_sparse = FALSE) {
-  if (is_sparse) {
-    find_sparse_alt_metric(metric)
-  } else {
-    find_dense_alt_metric(metric)
-  }
-}
-
-# needed for any method which can take a pre-calculate `init` parameter *and*
-# also `use_alt_metric = TRUE`, e.g. if we are actually going to be working on
-# squared Euclidean distances, we need to transform initial Euclidean distances
-# accordingly
-apply_alt_metric_uncorrection <- function(metric, dist, is_sparse = FALSE) {
-  if (is_sparse) {
-    apply_sparse_alt_metric_uncorrection(metric, dist)
-  } else {
-    apply_dense_alt_metric_uncorrection(metric, dist)
-  }
-}
-
-apply_dense_alt_metric_uncorrection <- function(metric, dist) {
+# Convert caller-supplied distances to the score used during search or descent.
+apply_alt_metric_uncorrection <- function(metric, dist) {
   if (length(dist) == 0L && metric %in% c("dot", "hellinger", "jaccard")) {
     return(dist + 0.0)
   }
@@ -55,11 +25,7 @@ apply_dense_alt_metric_uncorrection <- function(metric, dist) {
   )
 }
 
-apply_sparse_alt_metric_uncorrection <- function(metric, dist) {
-  apply_dense_alt_metric_uncorrection(metric, dist)
-}
-
-apply_dense_alt_metric_correction <- function(metric, dist) {
+apply_alt_metric_correction <- function(metric, dist) {
   if (length(dist) == 0L && metric %in% c("dot", "hellinger", "jaccard")) {
     return(dist + 0.0)
   }
@@ -71,18 +37,6 @@ apply_dense_alt_metric_correction <- function(metric, dist) {
     jaccard = correct_alternative_jaccard(dist),
     dist
   )
-}
-
-apply_sparse_alt_metric_correction <- function(metric, dist) {
-  apply_dense_alt_metric_correction(metric, dist)
-}
-
-apply_alt_metric_correction <- function(metric, dist, is_sparse = FALSE) {
-  if (is_sparse) {
-    apply_sparse_alt_metric_correction(metric, dist)
-  } else {
-    apply_dense_alt_metric_correction(metric, dist)
-  }
 }
 
 forest_scoring_metric <- function(forest) {
@@ -109,7 +63,7 @@ get_actual_metric <- function(
     if (for_build && is_packed_jaccard(metric, data)) {
       return(metric)
     }
-    actual_metric <- find_alt_metric(metric, is_sparse(data))
+    actual_metric <- find_alt_metric(metric)
     if (actual_metric != metric) {
       tsmessage("Using alt metric '", actual_metric, "' for '", metric, "'")
     }

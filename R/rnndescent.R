@@ -212,27 +212,24 @@ rnnd_build <- function(
     identical(init, "tree") &&
     (is.null(margin) || find_margin_method(margin, metric, data) == "explicit")
 
-  # The hub index needs only the graph from descent. Its double reference
-  # can be materialized after the graph workspace is released.
-  reuse_rows <- use_hub_tree && obs == "R" && is.double(data)
-  if (obs == "R" && !reuse_rows) {
-    data <- Matrix::t(data)
-  }
-
+  init_args <- list(
+    n_trees = n_trees,
+    leaf_size = leaf_size,
+    max_tree_depth = max_tree_depth,
+    margin = margin
+  )
+  data <- descent_input(data, obs, metric, init, init_args, !use_hub_tree)
+  row_graph <- data$rows
+  data <- data$matrix
   index <- nnd_knn_prepared(
     data,
     k = k,
     metric = metric,
     use_alt_metric = use_alt_metric,
     init = init,
-    init_args = list(
-      n_trees = n_trees,
-      leaf_size = leaf_size,
-      max_tree_depth = max_tree_depth,
-      margin = margin
-    ),
+    init_args = init_args,
     ret_forest = !use_hub_tree,
-    obs = if (reuse_rows) "R" else "C",
+    row_graph = row_graph,
     n_iters = n_iters,
     delta = delta,
     max_candidates = max_candidates,
@@ -256,7 +253,8 @@ rnnd_build <- function(
     is_prepared = FALSE
   )
 
-  if (reuse_rows) {
+  # A row-oriented build can delay the index transpose until after descent.
+  if (row_graph) {
     data <- base::t(data)
   }
   index$data <- data
@@ -268,10 +266,10 @@ rnnd_build <- function(
     degree <- rnn_reverse_nbr_size(
       index$graph$idx,
       ncol(index$graph$idx),
-      ncol(data)
+      ncol(index$data)
     )
     search_forest <- rnn_hub_forest_build(
-      data,
+      index$data,
       degree = degree,
       metric = if (use_alt_metric) "sqeuclidean" else "euclidean",
       leaf_size = if (is.null(leaf_size)) max(10, k) else leaf_size,
@@ -487,8 +485,7 @@ query_prepared_index <- function(
     function(dist) {
       apply_alt_metric_uncorrection(
         metric,
-        apply_alt_metric_correction(metric, dist, sparse),
-        sparse
+        apply_alt_metric_correction(metric, dist)
       )
     }
   }
@@ -530,7 +527,7 @@ query_prepared_index <- function(
     )
   }
   if (!is.null(metric)) {
-    result$dist <- apply_alt_metric_correction(metric, result$dist, sparse)
+    result$dist <- apply_alt_metric_correction(metric, result$dist)
   }
   result
 }
@@ -945,7 +942,7 @@ brute_force_knn <- function(
 
   if (metric != actual_metric) {
     res$dist <-
-      apply_alt_metric_correction(metric, res$dist, is_sparse(data))
+      apply_alt_metric_correction(metric, res$dist)
   }
   tsmessage("Finished")
   res
@@ -1052,7 +1049,7 @@ random_knn <-
 
     if (metric != actual_metric) {
       res$dist <-
-        apply_alt_metric_correction(metric, res$dist, is_sparse(data))
+        apply_alt_metric_correction(metric, res$dist)
     }
     tsmessage("Finished")
     res
@@ -1287,21 +1284,14 @@ nnd_knn <- function(
 # Keep their small scalar header separate from direct nnd_knn.
 nnd_knn_prepared <- function(
   data,
-  k,
   metric,
-  init,
-  init_args,
+  use_alt_metric,
   n_iters,
   max_candidates,
   delta,
-  low_memory,
-  weight_by_degree,
-  use_alt_metric,
-  n_threads,
   verbose,
   progress,
-  ret_forest,
-  obs = "C"
+  ...
 ) {
   progress <- match.arg(tolower(progress), c("bar", "dist"))
   check_delta(delta)
@@ -1314,25 +1304,17 @@ nnd_knn_prepared <- function(
     verbose,
     for_build = TRUE
   )
-
   nnd_knn_impl(
     data = data,
-    k = k,
     metric = metric,
     actual_metric = actual_metric,
-    init = init,
-    init_args = init_args,
+    use_alt_metric = use_alt_metric,
     n_iters = n_iters,
     max_candidates = max_candidates,
     delta = delta,
-    low_memory = low_memory,
-    weight_by_degree = weight_by_degree,
-    use_alt_metric = use_alt_metric,
-    n_threads = n_threads,
     verbose = verbose,
     progress = progress,
-    ret_forest = ret_forest,
-    obs = obs
+    ...
   )
 }
 
@@ -1354,22 +1336,15 @@ nnd_knn_impl <- function(
   verbose,
   progress,
   ret_forest,
-  obs = "C"
+  obs = "C",
+  row_graph = NULL
 ) {
-  tree_controls <- c("n_trees", "leaf_size", "max_tree_depth", "margin")
   data <- dense_build_input(data, actual_metric)
-  row_graph <- obs == "R" &&
-    is.double(data) &&
-    is.matrix(data) &&
-    !is.object(data) &&
-    identical(init, "tree") &&
-    !ret_forest &&
-    (is.null(init_args) || is.list(init_args)) &&
-    all(names(init_args) %in% tree_controls) &&
-    (is.null(init_args$margin) ||
-      find_margin_method(init_args$margin, metric, data) == "explicit")
-  if (obs == "R" && !row_graph) {
-    data <- Matrix::t(data)
+  # Index builds have already oriented the reference for both build and search.
+  if (is.null(row_graph)) {
+    input <- descent_input(data, obs, metric, init, init_args, ret_forest)
+    data <- input$matrix
+    row_graph <- input$rows
   }
   n_reference <- if (row_graph) nrow(data) else ncol(data)
   if (!is.character(init) && is.null(k)) {
@@ -1420,38 +1395,26 @@ nnd_knn_impl <- function(
       )
       # Other init_args can override k or data for seeding alone.
       # Keep the general matrix importer for independently configured stages.
-      normalized_tree <- is.matrix(data) &&
-        is.numeric(data) &&
-        uses_normalized_build_rows(actual_metric) &&
-        all(names(init_args) %in% tree_controls)
-      if (row_graph || normalized_tree) {
-        tree_args$row_graph <- row_graph
-        tree_args$descent_args <- nnd_args
-        res <- do.call(rpf_knn_impl, tree_args)
-        return(finish_nnd_graph(res, k, data, metric, actual_metric, verbose))
-      }
-      if (
-        is.matrix(data) &&
-          is.logical(data) &&
-          (actual_metric == "alternative-jaccard" ||
+      share_input <- row_graph
+      if (!share_input && is.matrix(data) && only_tree_controls(init_args)) {
+        if (is.logical(data)) {
+          margin <- if (is.null(tree_args$margin)) "auto" else tree_args$margin
+          share_input <- (actual_metric == "alternative-jaccard" ||
             is_binary_metric(actual_metric)) &&
-          all(names(init_args) %in% tree_controls)
-      ) {
-        margin <- if (is.null(tree_args$margin)) "auto" else tree_args$margin
-        if (find_margin_method(margin, metric, data) == "implicit") {
-          tree_args$descent_args <- nnd_args
-          res <- do.call(rpf_knn_impl, tree_args)
-          return(finish_nnd_graph(
-            res,
-            k,
-            data,
-            metric,
-            actual_metric,
-            verbose
-          ))
+            find_margin_method(margin, metric, data) == "implicit"
+        } else {
+          share_input <- is.numeric(data) &&
+            uses_normalized_build_rows(actual_metric)
         }
       }
+      if (share_input) {
+        tree_args$row_graph <- row_graph
+        tree_args$descent_args <- nnd_args
+      }
       init <- do.call(rpf_knn_impl, tree_args)
+      if (share_input) {
+        return(finish_nnd_graph(init, k, metric, actual_metric, verbose))
+      }
     } else {
       init <- random_knn_impl(
         reference = data,
@@ -1488,7 +1451,7 @@ nnd_knn_impl <- function(
         "'"
       )
       init$dist <-
-        apply_alt_metric_uncorrection(metric, init$dist, is_sparse(data))
+        apply_alt_metric_uncorrection(metric, init$dist)
     }
   }
   forest <- NULL
@@ -1536,13 +1499,13 @@ nnd_knn_impl <- function(
   if (!is.null(forest)) {
     res$forest <- forest
   }
-  finish_nnd_graph(res, k, data, metric, actual_metric, verbose)
+  finish_nnd_graph(res, k, metric, actual_metric, verbose)
 }
 
-finish_nnd_graph <- function(res, k, data, metric, actual_metric, verbose) {
+finish_nnd_graph <- function(res, k, metric, actual_metric, verbose) {
   if (metric != actual_metric) {
     res$dist <-
-      apply_alt_metric_correction(metric, res$dist, is_sparse(data))
+      apply_alt_metric_correction(metric, res$dist)
   }
   if (any(res$idx == 0)) {
     tsmessage(
@@ -1705,7 +1668,7 @@ brute_force_knn_query <- function(
 
   if (use_alt_metric) {
     res$dist <-
-      apply_alt_metric_correction(metric, res$dist, is_sparse(reference))
+      apply_alt_metric_correction(metric, res$dist)
   }
   tsmessage("Finished")
 
@@ -1831,7 +1794,7 @@ random_knn_query <-
 
     if (use_alt_metric) {
       res$dist <-
-        apply_alt_metric_correction(metric, res$dist, is_sparse(reference))
+        apply_alt_metric_correction(metric, res$dist)
     }
 
     tsmessage("Finished")
@@ -2114,7 +2077,7 @@ graph_knn_query_impl <- function(
     check_reference_during_copy <- FALSE
     if (use_alt_metric) {
       init$dist <-
-        apply_alt_metric_uncorrection(metric, init$dist, is_sparse(reference))
+        apply_alt_metric_uncorrection(metric, init$dist)
     }
   } else if ((is.list(init) && !is.null(init$idx)) || is.matrix(init)) {
     tsmessage("Initializing from user-supplied graph")
@@ -2125,7 +2088,7 @@ graph_knn_query_impl <- function(
     # user-supplied distances may need to be transformed to the actual metric
     if (use_alt_metric && !is.null(init$dist)) {
       init$dist <-
-        apply_alt_metric_uncorrection(metric, init$dist, is_sparse(reference))
+        apply_alt_metric_uncorrection(metric, init$dist)
     }
 
     if (is.null(k)) {
@@ -2242,7 +2205,7 @@ graph_knn_query_impl <- function(
   }
   if (use_alt_metric) {
     res$dist <-
-      apply_alt_metric_correction(metric, res$dist, is_sparse(reference))
+      apply_alt_metric_correction(metric, res$dist)
   }
   tsmessage("Finished")
   res
@@ -2475,7 +2438,7 @@ prepare_search_graph_impl <- function(
 
   if (metric != actual_metric) {
     sp@x <-
-      apply_alt_metric_uncorrection(metric, sp@x, is_sparse(data))
+      apply_alt_metric_uncorrection(metric, sp@x)
   }
 
   sp <- preserve_zeros(sp)
@@ -2567,7 +2530,7 @@ prepare_search_graph_impl <- function(
 
   if (metric != actual_metric) {
     res@x <-
-      apply_alt_metric_correction(metric, res@x, is_sparse(data))
+      apply_alt_metric_correction(metric, res@x)
   }
 
   tsmessage("Finished preparing search graph")

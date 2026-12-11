@@ -62,6 +62,31 @@ test_that("equivalent tree arguments reuse dense rows for graphs and indexes", {
   }
 })
 
+test_that("tree seeding can use a different k from graph refinement", {
+  data <- as.matrix(iris[1:40, 1:4])
+  set.seed(42)
+  seeds <- rpf_knn(
+    data,
+    k = 3,
+    metric = "sqeuclidean",
+    n_trees = 2,
+    include_self = FALSE
+  )
+  expected <- nnd_knn(data, k = 6, metric = "sqeuclidean", init = seeds)
+  rng <- .Random.seed
+
+  set.seed(42)
+  actual <- nnd_knn(
+    data,
+    k = 6,
+    metric = "sqeuclidean",
+    init = "tree",
+    init_args = list(k = 3, n_trees = 2)
+  )
+  expect_identical(actual, expected)
+  expect_identical(.Random.seed, rng)
+})
+
 test_that("building and querying an index prepare each feature input once", {
   data <- matrix(as.double(seq_len(24)), nrow = 8)
   original <- x2m

@@ -457,6 +457,31 @@ dense_build_input <- function(data, metric) {
   data
 }
 
+only_tree_controls <- function(init_args) {
+  all(
+    names(init_args) %in% c("n_trees", "leaf_size", "max_tree_depth", "margin")
+  )
+}
+
+# Keep eligible observations in rows for a single native import. Other
+# builders and retained forests consume observations in columns.
+descent_input <- function(data, obs, metric, init, init_args, ret_forest) {
+  rows <- obs == "R" &&
+    is.double(data) &&
+    is.matrix(data) &&
+    !is.object(data) &&
+    identical(init, "tree") &&
+    !ret_forest &&
+    (is.null(init_args) || is.list(init_args)) &&
+    only_tree_controls(init_args) &&
+    (is.null(init_args$margin) ||
+      find_margin_method(init_args$margin, metric, data) == "explicit")
+  if (obs == "R" && !rows) {
+    data <- Matrix::t(data)
+  }
+  list(matrix = data, rows = rows)
+}
+
 # called by rpf_knn and nnd_knn
 rpf_knn_impl <-
   function(
@@ -640,7 +665,7 @@ set_forest_data <- function(
       identical(forest$actual_metric, "jaccard")
   ) {
     # Tree seeding and graph traversal share the query score.
-    forest$actual_metric <- find_alt_metric(metric, FALSE)
+    forest$actual_metric <- find_alt_metric(metric)
   }
   forest$use_alt_metric <- use_alt_metric
   forest$original_metric <- metric

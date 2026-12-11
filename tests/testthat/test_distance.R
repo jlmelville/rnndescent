@@ -87,7 +87,7 @@ test_that("Dot", {
 
   bfdense <- brute_force_knn(bitdata, k = 4, metric = "dot")
   araw <- brute_force_knn(bitdata, k = 4, metric = "alternative-dot")
-  unc <- apply_dense_alt_metric_uncorrection("dot", bfdense$dist)
+  unc <- apply_alt_metric_uncorrection("dot", bfdense$dist)
   expect_equal(unc, araw$dist)
   expect_equal(
     brute_force_knn(bitdata, k = 4, metric = "dot", use_alt_metric = FALSE),
@@ -302,7 +302,7 @@ test_that("shared dense graph queries agree with exhaustive scalar distances", {
 test_that("Hellinger", {
   bfdense <- brute_force_knn(bitdata, k = 4, metric = "hellinger")
   araw <- brute_force_knn(bitdata, k = 4, metric = "alternative-hellinger")
-  unc <- apply_dense_alt_metric_uncorrection("hellinger", bfdense$dist)
+  unc <- apply_alt_metric_uncorrection("hellinger", bfdense$dist)
   expect_equal(unc, araw$dist)
   expect_equal(
     brute_force_knn(
@@ -371,7 +371,7 @@ test_that("Jaccard", {
   # check corrections
   jbf <- brute_force_knn(bitdata, k = 4, metric = "jaccard")
   aj_raw <- brute_force_knn(bitdata, k = 4, metric = "alternative-jaccard")
-  j_unc <- apply_dense_alt_metric_uncorrection("jaccard", jbf$dist)
+  j_unc <- apply_alt_metric_uncorrection("jaccard", jbf$dist)
   expect_equal(j_unc, aj_raw$dist)
 
   expect_equal(
