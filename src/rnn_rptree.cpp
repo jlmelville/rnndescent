@@ -968,72 +968,95 @@ List rnn_sparse_rp_forest_search(
   }
 }
 
-template <typename Tree>
-std::vector<Tree> rnn_score_forest_impl(const IntegerMatrix &idx,
-                                        const std::vector<Tree> &search_forest,
-                                        uint32_t n_trees, std::size_t n_threads,
-                                        bool verbose = false) {
-  using Idx = typename Tree::Index;
+namespace {
+// score_forest() only needs the member IDs and the child ranges of leaves.
+// Copy these on the calling thread so workers never access an R object.
+struct ScoringLeaves {
+  using Index = RNN_DEFAULT_IDX;
+  std::vector<Index> indices;
+  std::vector<std::pair<int, int>> children;
+  bool is_leaf(std::size_t) const { return true; }
+};
 
-  std::vector<Idx> idx_vec = r_to_idxt<Idx>(idx);
+ScoringLeaves scoring_leaves(const List &tree, bool implicit, int n_points) {
+  const IntegerVector indices = tree["indices"];
+  const IntegerMatrix children = tree["children"];
+  Rcpp::LogicalVector leaves;
+  if (implicit) {
+    const IntegerMatrix normals = tree["normal_indices"];
+    if (normals.ncol() != 2) {
+      Rcpp::stop("Invalid implicit forest normal indices");
+    }
+    leaves = normals(_, 0) == -1;
+  } else {
+    const NumericVector offsets = tree["offsets"];
+    leaves = Rcpp::is_na(offsets);
+  }
+  if (children.ncol() != 2 || leaves.size() != children.nrow()) {
+    Rcpp::stop("Forest leaf markers and children must have matching rows");
+  }
 
-  uint32_t k = idx.ncol();
+  ScoringLeaves result;
+  result.indices.reserve(indices.size());
+  for (const int id : indices) {
+    if (id < -1 || id >= n_points) {
+      Rcpp::stop("Forest member index out of range");
+    }
+    result.indices.push_back(static_cast<ScoringLeaves::Index>(id));
+  }
+  for (int i = 0; i < children.nrow(); ++i) {
+    if (leaves[i]) {
+      const int first = children(i, 0);
+      const int last = children(i, 1);
+      if (first < 0 || last < first || last > indices.size()) {
+        Rcpp::stop("Forest leaf range outside member indices");
+      }
+      result.children.emplace_back(first, last);
+    }
+  }
+  return result;
+}
+} // namespace
+
+// [[Rcpp::export]]
+List rnn_score_forest(const IntegerMatrix &idx, const List &search_forest,
+                      uint32_t n_trees, std::size_t n_threads,
+                      bool verbose = false) {
+  if (!search_forest.containsElementNamed("margin")) {
+    Rcpp::stop("Bad forest object passed");
+  }
+  const std::string margin = search_forest["margin"];
+  const bool implicit = margin == margin_type_to_string(MarginType::IMPLICIT);
+  if (!implicit && margin != margin_type_to_string(MarginType::EXPLICIT)) {
+    Rcpp::stop("Unknown forest type: ", margin);
+  }
+  const List trees = search_forest["trees"];
+  std::vector<ScoringLeaves> partitions;
+  partitions.reserve(trees.size());
+  for (const auto &tree : trees) {
+    partitions.push_back(scoring_leaves(tree, implicit, idx.nrow()));
+  }
 
   RPProgress progress(verbose);
   RParallelExecutor executor;
-  std::vector<double> scores = tdoann::score_forest(
-      search_forest, idx_vec, k, n_threads, progress, executor);
+  const auto scores =
+      tdoann::score_forest(partitions, r_to_idxt<RNN_DEFAULT_IDX>(idx),
+                           idx.ncol(), n_threads, progress, executor);
 
   if (verbose) {
     auto min_it = std::min_element(scores.begin(), scores.end());
     auto max_it = std::max_element(scores.begin(), scores.end());
 
     double total = std::accumulate(scores.begin(), scores.end(), 0.0);
-    double mean = total / scores.size();
+    double mean = total / static_cast<double>(scores.size());
 
     Rcpp::Rcerr << "Min score: " << *min_it << "\n"
                 << "Max score: " << *max_it << "\n"
                 << "Mean score: " << mean << "\n";
   }
-  return tdoann::filter_top_n_trees(search_forest, scores, n_trees);
-}
-
-// [[Rcpp::export]]
-List rnn_score_forest(const IntegerMatrix &idx, const List &search_forest,
-                      uint32_t n_trees, std::size_t n_threads,
-                      bool verbose = false) {
-  using Idx = RNN_DEFAULT_IDX;
-  using In = RNN_DEFAULT_IN;
-
-  if (not search_forest.containsElementNamed("margin")) {
-    Rcpp::stop("Bad forest object passed");
-  }
-  const std::string margin_type = search_forest["margin"];
-  const std::string actual_metric = search_forest["actual_metric"];
-
-  if (margin_type == margin_type_to_string(MarginType::EXPLICIT)) {
-    const bool is_sparse = search_forest["sparse"];
-    if (is_sparse) {
-      auto search_forest_cpp =
-          r_to_sparse_search_forest<In, Idx>(search_forest);
-
-      auto filtered_forest = rnn_score_forest_impl(idx, search_forest_cpp,
-                                                   n_trees, n_threads, verbose);
-      return sparse_search_forest_to_r(filtered_forest, actual_metric);
-    }
-
-    auto search_forest_cpp = r_to_search_forest<In, Idx>(search_forest);
-    auto filtered_forest = rnn_score_forest_impl(idx, search_forest_cpp,
-                                                 n_trees, n_threads, verbose);
-    return search_forest_to_r(filtered_forest, actual_metric);
-  } else if (margin_type == margin_type_to_string(MarginType::IMPLICIT)) {
-    auto search_forest_cpp = r_to_search_forest_implicit<Idx>(search_forest);
-
-    auto filtered_forest = rnn_score_forest_impl(idx, search_forest_cpp,
-                                                 n_trees, n_threads, verbose);
-
-    return search_forest_implicit_to_r(filtered_forest, actual_metric);
-  } else {
-    Rcpp::stop("Unknown forest type: ", margin_type);
-  }
+  const std::vector<SEXP> original_trees(trees.begin(), trees.end());
+  return List::create(
+      _("trees") = tdoann::filter_top_n_trees(original_trees, scores, n_trees),
+      _("margin") = margin, _("actual_metric") = search_forest["actual_metric"],
+      _("version") = "0.0.12");
 }

@@ -883,6 +883,20 @@ test_that("filtering RP forests preserves tree contents and metadata", {
   }
 })
 
+test_that("filtering ranks multiple trees by leaf overlap", {
+  graph <- brute_force_knn(ui10, k = 4)
+  for (forest in list(rpf_index_ls4e, rpf_index_ls4i)) {
+    # These four fixed partitions have 22, 32, 23 and 26 neighbor overlaps.
+    forest$trees <- forest$trees[c(2L, 4L, 3L, 1L)]
+    expected <- forest
+    expected$trees <- forest$trees[c(2L, 4L)]
+    expect_equal(
+      rpf_filter(graph, forest, n_trees = 2, n_threads = 2),
+      expected
+    )
+  }
+})
+
 test_that("implicit RP builds respect alternative metric selection", {
   set.seed(1337)
   expect_equal(
