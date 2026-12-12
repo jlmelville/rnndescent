@@ -290,3 +290,21 @@ test_that("preprocessed correlation preserves neighbors and distances", {
   expect_equal(res$idx, cor_index, ignore_attr = "dimnames")
   expect_equal_abs(unname(res$dist), cor_dist, tolerance = 1e-6)
 })
+
+test_that("cosine and correlation distances respect both endpoints", {
+  x <- rbind(as.matrix(iris[, 1:4]), c(1, 0, 0, 0), c(1, 0.01, 0, 0))
+  n <- nrow(x)
+  x <- rbind(x, x, -x)
+  rows <- seq_len(n)
+  idx <- cbind(rows, rows + n, rows + 2L * n)
+  for (data in list(x, Matrix::Matrix(x, sparse = TRUE))) {
+    for (metric in c("correlation", "cosine")) {
+      d <- knn_distances(data, idx, query = data[rows, ], metric = metric)$dist
+      expect_true(all(d[, 1:2] == 0))
+      expect_true(all(d[, 3] >= 2 - 1e-6 & d[, 3] <= 2))
+      graph <- brute_force_knn(data, k = 3, metric = metric)
+      expect_true(all(graph$dist[rows, 1:2] == 0))
+      expect_gt(graph$dist[n, 3], 0)
+    }
+  }
+})

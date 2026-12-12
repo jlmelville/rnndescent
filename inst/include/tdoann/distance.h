@@ -105,11 +105,17 @@ Out finish_correlation(Out product, Out norm_x, Out norm_y) {
   if (norm_x == 0 || norm_y == 0) {
     return 1;
   }
-  return 1 - (product / (std::sqrt(norm_x) * std::sqrt(norm_y)));
+  // For identical vectors the dot product equals both squared norms.
+  // Taking two square roots and multiplying can lose that equality.
+  const Out denominator =
+      norm_x == norm_y ? norm_x : std::sqrt(norm_x) * std::sqrt(norm_y);
+  const Out distance = 1 - product / denominator;
+  return std::isfinite(distance) ? std::clamp(distance, Out{0}, Out{2})
+                                 : distance;
 }
 
 template <typename Out> Out finish_cosine(Out product, Out norm_x, Out norm_y) {
-  return std::max(finish_correlation(product, norm_x, norm_y), Out{0});
+  return finish_correlation(product, norm_x, norm_y);
 }
 
 template <typename Out>

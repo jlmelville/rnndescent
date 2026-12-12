@@ -512,17 +512,11 @@ Out sparse_correlation(
     ++union_size;
   }
 
-  const Out norm1 = std::sqrt(sq1 + (ndim - ind1_size) * mu_x * mu_x);
-  const Out norm2 = std::sqrt(sq2 + (ndim - ind2_size) * mu_y * mu_y);
+  // Accumulate implicit zeros in the same order for the norms and dot product.
+  sq1 += mu_x * mu_x * (ndim - ind1_size);
+  sq2 += mu_y * mu_y * (ndim - ind2_size);
   dot_product += mu_x * mu_y * (ndim - union_size);
-
-  if (norm1 == 0 && norm2 == 0) {
-    return 0;
-  }
-  if (norm1 == 0 || norm2 == 0 || dot_product == 0) {
-    return 1;
-  }
-  return 1 - (dot_product / (norm1 * norm2));
+  return finish_correlation(dot_product, sq1, sq2);
 }
 
 template <typename Out, typename DataIt, bool BranchlessMerge = false>
@@ -591,17 +585,7 @@ Out sparse_cosine(typename std::vector<std::size_t>::const_iterator ind1_start,
     ++i2;
   }
 
-  norm1 = std::sqrt(norm1);
-  norm2 = std::sqrt(norm2);
-
-  if (norm1 == 0 && norm2 == 0) {
-    return 0;
-  }
-  if (norm1 == 0 || norm2 == 0) {
-    return 1;
-  }
-  Out result = 1 - (dot_product / (norm1 * norm2));
-  return std::max(result, Out{0});
+  return finish_cosine(dot_product, norm1, norm2);
 }
 
 template <typename Out, typename DataIt>

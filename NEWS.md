@@ -1,5 +1,9 @@
 # rnndescent (development version)
 
+* Cosine and correlation distances between identical vectors now equal
+  zero exactly. Rounding could give a small positive value for either
+  metric or a negative value for correlation. Finite distances now stay
+  in the range from 0 to 2 for both dense and sparse inputs.
 * `rnnd_build()` now rejects out-of-range `diversify_prob` and
   `pruning_degree_multiplier` values before building the training graph or
   drawing random numbers.
