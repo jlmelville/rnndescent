@@ -300,10 +300,11 @@ test_that("cosine and correlation distances respect both endpoints", {
   for (data in list(x, Matrix::Matrix(x, sparse = TRUE))) {
     for (metric in c("correlation", "cosine")) {
       d <- knn_distances(data, idx, query = data[rows, ], metric = metric)$dist
-      expect_true(all(d[, 1:2] == 0))
+      context <- paste(class(data)[1], metric)
+      expect_true(all(d[, 1:2] == 0), info = context)
       expect_true(all(d[, 3] >= 2 - 1e-6 & d[, 3] <= 2))
       graph <- brute_force_knn(data, k = 3, metric = metric)
-      expect_true(all(graph$dist[rows, 1:2] == 0))
+      expect_true(all(graph$dist[rows, 1:2] == 0), info = context)
       expect_gt(graph$dist[n, 3], 0)
     }
   }

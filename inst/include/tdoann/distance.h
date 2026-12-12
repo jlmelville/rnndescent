@@ -96,6 +96,19 @@ Out chebyshev(const It xbegin, const It xend, const It ybegin) {
   return result;
 }
 
+// Compilers can fuse different multiply-adds in the dot product and norms.
+// Verify equality before correcting a small positive distance.
+template <typename Out> bool angular_residual(Out distance) {
+  return distance > 0 && distance <= 4 * std::numeric_limits<Out>::epsilon();
+}
+
+template <typename Out, typename It>
+Out check_angular_duplicate(Out distance, It xbegin, It xend, It ybegin) {
+  return angular_residual(distance) && std::equal(xbegin, xend, ybegin)
+             ? Out{0}
+             : distance;
+}
+
 // Scalar and batched kernels use the same zero-norm and rounding rules.
 template <typename Out>
 Out finish_correlation(Out product, Out norm_x, Out norm_y) {
@@ -169,7 +182,8 @@ Out correlation(const It xbegin, const It xend, const It ybegin) {
     normy += y * y;
   }
 
-  return finish_correlation(res, normx, normy);
+  return check_angular_duplicate(finish_correlation(res, normx, normy), xbegin,
+                                 xend, ybegin);
 }
 
 template <typename Out, typename It>
@@ -186,7 +200,8 @@ Out cosine(const It xbegin, const It xend, const It ybegin) {
     norm_y += y * y;
   }
 
-  return finish_cosine(result, norm_x, norm_y);
+  return check_angular_duplicate(finish_cosine(result, norm_x, norm_y), xbegin,
+                                 xend, ybegin);
 }
 
 template <typename Out, typename It>

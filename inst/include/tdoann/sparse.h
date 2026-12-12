@@ -461,6 +461,18 @@ Out sparse_chebyshev(
   return max_diff;
 }
 
+template <typename Out, typename IndexIt, typename DataIt>
+Out check_sparse_angular_duplicate(Out distance, IndexIt ind1, std::size_t n1,
+                                   DataIt data1, IndexIt ind2, std::size_t n2,
+                                   DataIt data2) {
+  if (angular_residual(distance) && n1 == n2 &&
+      std::equal(ind1, ind1 + n1, ind2) &&
+      std::equal(data1, data1 + n1, data2)) {
+    return 0;
+  }
+  return distance;
+}
+
 template <typename Out, typename DataIt>
 Out sparse_correlation(
     typename std::vector<std::size_t>::const_iterator ind1_start,
@@ -516,7 +528,9 @@ Out sparse_correlation(
   sq1 += mu_x * mu_x * (ndim - ind1_size);
   sq2 += mu_y * mu_y * (ndim - ind2_size);
   dot_product += mu_x * mu_y * (ndim - union_size);
-  return finish_correlation(dot_product, sq1, sq2);
+  return check_sparse_angular_duplicate(
+      finish_correlation(dot_product, sq1, sq2), ind1_start, ind1_size,
+      data1_start, ind2_start, ind2_size, data2_start);
 }
 
 template <typename Out, typename DataIt, bool BranchlessMerge = false>
@@ -585,7 +599,9 @@ Out sparse_cosine(typename std::vector<std::size_t>::const_iterator ind1_start,
     ++i2;
   }
 
-  return finish_cosine(dot_product, norm1, norm2);
+  return check_sparse_angular_duplicate(
+      finish_cosine(dot_product, norm1, norm2), ind1_start, ind1_size,
+      data1_start, ind2_start, ind2_size, data2_start);
 }
 
 template <typename Out, typename DataIt>

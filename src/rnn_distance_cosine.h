@@ -51,7 +51,7 @@ public:
         const auto q = targets[j];
         scores[j] = norms[p] < 0 || norms[q] < 0
                         ? calculate(p, q)
-                        : from_dot(scores[j], norms[p], norms[q]);
+                        : from_dot(scores[j], norms[p], norms[q], p, q);
       }
       return scores;
     }};
@@ -78,7 +78,7 @@ public:
         dot += a * b;
       }
     }
-    return from_dot(dot, norm_i, norm_j);
+    return from_dot(dot, norm_i, norm_j, i, j);
   }
 
 private:
@@ -108,8 +108,14 @@ private:
     return norms;
   }
 
-  static float from_dot(float dot, float norm_i, float norm_j) {
-    return std::max(1.0f - dot / (norm_i * norm_j), 0.0f);
+  float from_dot(float dot, float norm_i, float norm_j, RNN_DEFAULT_IDX i,
+                 RNN_DEFAULT_IDX j) const {
+    const float distance = 1.0f - dot / (norm_i * norm_j);
+    if (!std::isfinite(distance))
+      return distance;
+    const auto first = get_x(i);
+    return tdoann::check_angular_duplicate(std::clamp(distance, 0.0f, 2.0f),
+                                           first, first + ndim, get_x(j));
   }
 };
 

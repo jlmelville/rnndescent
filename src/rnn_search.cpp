@@ -245,6 +245,10 @@ auto query_product_four(const float *x, const float *data,
     } else {
       result[lane] = tdoann::finish_log_normalized_product(dot, x_norm, yn);
     }
+    if constexpr (Metric == QueryProductMetric::cosine || centered) {
+      result[lane] = tdoann::check_angular_duplicate(result[lane], x,
+                                                     x + dimension, ys[lane]);
+    }
   }
   return result;
 }
