@@ -2,6 +2,11 @@
 
 ## rnndescent (development version)
 
+- Cosine and correlation distances now equal zero for rows that are
+  finite and identical in single precision. This also applies to
+  approximate searches. Previously, rounding could give a positive
+  distance from a row to itself. Both metrics now keep finite distances
+  between 0 and 2 for dense and sparse inputs.
 - [`rnnd_build()`](https://jlmelville.github.io/rnndescent/reference/rnnd_build.md)
   now rejects out-of-range `diversify_prob` and
   `pruning_degree_multiplier` values before building the training graph

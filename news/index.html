@@ -57,7 +57,8 @@
 
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="development version" id="rnndescent-development-version">rnndescent (development version)<a class="anchor" aria-label="anchor" href="#rnndescent-development-version"></a></h2>
-<ul><li>
+<ul><li>Cosine and correlation distances now equal zero for rows that are finite and identical in single precision. This also applies to approximate searches. Previously, rounding could give a positive distance from a row to itself. Both metrics now keep finite distances between 0 and 2 for dense and sparse inputs.</li>
+<li>
 <code><a href="../reference/rnnd_build.html">rnnd_build()</a></code> now rejects out-of-range <code>diversify_prob</code> and <code>pruning_degree_multiplier</code> values before building the training graph or drawing random numbers.</li>
 <li>
 <code><a href="../reference/rnnd_knn.html">rnnd_knn()</a></code> can now import a row-oriented dense double matrix once for both the explicit forest and nearest-neighbor descent. This reduces peak memory on wide matrices across distance metrics.</li>

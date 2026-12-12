@@ -279,10 +279,13 @@ preprocessing depends on the metric.</p>
 <code>NA</code>, <code>NaN</code>, <code>Inf</code> and
 <code>-Inf</code> raise an error for both dense and sparse data,
 including query and reference inputs.</p>
-<p>Very large finite inputs can also overflow intermediate calculations
-and leave missing neighbors (<code>idx = 0</code>,
-<code>dist = NA</code>), including with brute force. This remains an
-unresolved numerical limitation.</p>
+<p>Very large finite values can overflow during conversion to single
+precision or in intermediate calculations. Even brute force can then
+return missing neighbors (<code>idx = 0</code>, <code>dist = NA</code>).
+For cosine and correlation, you can scale down the data in R without
+changing the mathematical distances. For example, if the largest
+absolute value is <code>1e40</code>, divide every coordinate in both the
+reference and query data by <code>1e40</code> before searching.</p>
 </div>
 <div class="section level2">
 <h2 id="specialized-binary-metrics">Specialized Binary Metrics<a class="anchor" aria-label="anchor" href="#specialized-binary-metrics"></a>
