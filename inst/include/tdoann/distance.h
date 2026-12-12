@@ -96,6 +96,21 @@ Out chebyshev(const It xbegin, const It xend, const It ybegin) {
   return result;
 }
 
+template <typename It> bool same_finite_row(It x, It end, It y) {
+  if (x == end) {
+    return true;
+  }
+  // Check both ends before scanning a potentially long common prefix.
+  const auto last = std::distance(x, end) - 1;
+  if (*x != *y || *std::next(x, last) != *std::next(y, last)) {
+    return false;
+  }
+  // Distinct coordinates can both overflow to the same infinity on
+  // conversion to float. Only matching rows need the finiteness check.
+  return std::equal(x, end, y) &&
+         std::all_of(x, end, [](auto value) { return std::isfinite(value); });
+}
+
 // Compare before dividing so ordinary pairs need no checks on the quotient.
 // Leave nonfinite arithmetic visible to callers.
 template <typename Out> Out angular_distance(Out product, Out denominator) {
@@ -148,7 +163,7 @@ Out finish_hellinger(Out product, Out norm_x, Out norm_y) {
 
 template <typename Out, typename It>
 Out correlation(const It xbegin, const It xend, const It ybegin) {
-  if (std::equal(xbegin, xend, ybegin)) {
+  if (same_finite_row(xbegin, xend, ybegin)) {
     return 0;
   }
   Out xmu = 0;
@@ -177,7 +192,7 @@ Out correlation(const It xbegin, const It xend, const It ybegin) {
 
 template <typename Out, typename It>
 Out cosine(const It xbegin, const It xend, const It ybegin) {
-  if (std::equal(xbegin, xend, ybegin)) {
+  if (same_finite_row(xbegin, xend, ybegin)) {
     return 0;
   }
   Out result = 0;

@@ -310,6 +310,38 @@ test_that("cosine and correlation distances respect both endpoints", {
   }
 })
 
+test_that("overflow in single precision cannot establish an exact match", {
+  # The distinct rows both become (Inf, Inf, 0) after scaling and conversion.
+  x <- rbind(c(1, 2, 0), c(2, 1, 0))
+  idx <- matrix(2:1, nrow = 2)
+  expected <- c(cosine = 0.2, correlation = 0.5)
+  for (metric in names(expected)) {
+    for (data in list(x, Matrix::Matrix(x, sparse = TRUE))) {
+      d <- knn_distances(data, idx, metric = metric)$dist
+      expect_equal_abs(d, matrix(expected[[metric]], 2), tolerance = 1e-6)
+      large <- data * 1e40
+      scores <- knn_distances(large, idx, metric = metric)$dist
+      expect_true(all(is.na(scores)))
+      graph <- brute_force_knn(large, k = 2, metric = metric)
+      expect_true(all(graph$idx == 0 & is.na(graph$dist)))
+    }
+
+    # Start at the zero row. The four candidates scored together must
+    # not displace it with a spurious distance of zero.
+    reference <- rbind(c(0, 0, 0), x[rep(2, 4), ])
+    graph <- brute_force_knn(reference, k = 5, metric = metric)
+    result <- graph_knn_query(
+      query = x[1, , drop = FALSE] * 1e40,
+      reference = reference * 1e40,
+      reference_graph = graph,
+      metric = metric,
+      init = matrix(1L),
+      k = 1
+    )
+    expect_equal(result$idx[1], 1L)
+  }
+})
+
 test_that("sparse correlation handles a large constant row with no implicit zeros", {
   x <- rbind(rep(2e19, 4), 1:4)
   sparse <- Matrix::Matrix(x, sparse = TRUE)

@@ -464,8 +464,9 @@ Out sparse_chebyshev(
 template <typename IndexIt, typename DataIt>
 bool same_sparse_row(IndexIt ind1, std::size_t n1, DataIt data1, IndexIt ind2,
                      std::size_t n2, DataIt data2) {
-  return n1 == n2 && std::equal(data1, data1 + n1, data2) &&
-         std::equal(ind1, ind1 + n1, ind2);
+  // Binary rows can have identical values at entirely different indices.
+  return n1 == n2 && std::equal(ind1, ind1 + n1, ind2) &&
+         same_finite_row(data1, data1 + n1, data2);
 }
 
 template <typename Out, typename DataIt>
