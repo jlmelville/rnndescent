@@ -303,6 +303,35 @@ test_that("rnnd obs is normalized and validated", {
   )
 })
 
+test_that("candidate width depends on the reference only during descent", {
+  n <- nrow(ui10)
+  for (build in list(nnd_knn, rnnd_knn, rnnd_build)) {
+    expect_error(
+      build(ui10, k = 4, max_candidates = n + 1L),
+      "max_candidates must not exceed the number of observations"
+    )
+    expect_error(
+      build(ui10, k = 4, max_candidates = .Machine$integer.max + 1),
+      "max_candidates must be a single integer"
+    )
+  }
+
+  init <- brute_force_knn(ui10, k = 4)
+  for (nt in c(0L, 2L)) {
+    refine <- function(width, iters) {
+      nnd_knn(
+        ui10,
+        init = init,
+        max_candidates = width,
+        n_iters = iters,
+        n_threads = nt
+      )
+    }
+    expect_identical(refine(n + 1L, 0L), refine(n, 0L))
+    expect_no_error(refine(n, 1L))
+  }
+})
+
 test_that("rnnd search and descent controls are validated", {
   expect_error(
     rnnd_query(index = iris_index, query = ui10, k = 4, epsilon = -0.1),

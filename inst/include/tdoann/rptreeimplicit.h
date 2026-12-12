@@ -33,6 +33,7 @@
 #include <cstdint>
 #include <limits>
 #include <numeric>
+#include <stdexcept>
 #include <tuple>
 #include <unordered_set>
 #include <utility>
@@ -364,24 +365,33 @@ search_leaf_range(const SearchTreeImplicit<Idx> &tree, Idx i,
                   const BaseDistance<Out, Idx> &distance,
                   RandomIntGenerator<Idx> &rng) {
   Idx current_node = 0;
-  while (true) {
-    auto child_pair = tree.children[current_node];
+  for (std::size_t visited = 0; visited < tree.children.size(); ++visited) {
+    const auto node = static_cast<std::size_t>(current_node);
+    if (node >= tree.children.size() || node >= tree.normal_indices.size()) {
+      throw std::runtime_error("Invalid implicit search tree node");
+    }
+    auto child_pair = tree.children[node];
 
     // it's a leaf: child_pair contains pointers into the indices
-    if (tree.is_leaf(current_node)) {
+    if (tree.is_leaf(node)) {
+      if (child_pair.first > child_pair.second ||
+          child_pair.second > tree.indices.size()) {
+        throw std::runtime_error("Invalid implicit search tree leaf range");
+      }
       return child_pair;
     }
 
     // it's a node, work out which way to go
-    auto side =
-        select_side(i, distance, tree.normal_indices[current_node].first,
-                    tree.normal_indices[current_node].second, rng);
+    auto side = select_side(i, distance, tree.normal_indices[node].first,
+                            tree.normal_indices[node].second, rng);
     if (side == 0) {
       current_node = child_pair.first; // go left
     } else {
       current_node = child_pair.second; // go right
     }
   }
+  throw std::runtime_error(
+      "Implicit search tree traversal did not reach a leaf");
 }
 
 template <typename Out, typename Idx>

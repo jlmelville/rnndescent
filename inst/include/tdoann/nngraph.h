@@ -27,11 +27,13 @@
 #ifndef TDOANN_NNGRAPH_H
 #define TDOANN_NNGRAPH_H
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
 #include <limits>
 #include <mutex>
+#include <stdexcept>
 #include <utility>
 #include <vector>
 
@@ -47,8 +49,21 @@ template <typename Idx = uint32_t> struct SparseAdjacency {
   std::size_t n_points;
 
   SparseAdjacency(std::vector<std::size_t> row_ptr, std::vector<Idx> col_idx)
-      : row_ptr(std::move(row_ptr)), col_idx(std::move(col_idx)),
-        n_points(this->row_ptr.size() - 1) {}
+      : row_ptr(std::move(row_ptr)), col_idx(std::move(col_idx)), n_points(0) {
+    if (this->row_ptr.empty()) {
+      throw std::invalid_argument("Invalid sparse graph storage");
+    }
+    n_points = this->row_ptr.size() - 1;
+    if (this->row_ptr.front() != 0 ||
+        this->row_ptr.back() != this->col_idx.size() ||
+        !std::is_sorted(this->row_ptr.begin(), this->row_ptr.end()) ||
+        std::any_of(
+            this->col_idx.begin(), this->col_idx.end(), [this](Idx idx) {
+              return idx != npos() && static_cast<std::size_t>(idx) >= n_points;
+            })) {
+      throw std::invalid_argument("Invalid sparse graph storage");
+    }
+  }
 
   using Index = Idx;
 
@@ -70,7 +85,11 @@ struct SparseNNGraph : SparseAdjacency<Idx> {
 
   SparseNNGraph(const std::vector<std::size_t> &row_ptr,
                 const std::vector<Idx> &col_idx, const std::vector<Out> &dist)
-      : SparseAdjacency<Idx>(row_ptr, col_idx), dist(dist) {}
+      : SparseAdjacency<Idx>(row_ptr, col_idx), dist(dist) {
+    if (this->dist.size() != this->col_idx.size()) {
+      throw std::invalid_argument("Invalid sparse graph storage");
+    }
+  }
 
   using DistanceOut = Out;
 

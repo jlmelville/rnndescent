@@ -35,6 +35,7 @@
 #include <limits>
 #include <numeric>
 #include <optional>
+#include <stdexcept>
 #include <tuple>
 #include <unordered_set>
 #include <utility>
@@ -624,24 +625,39 @@ search_leaf_range(const SparseSearchTree<In, Idx> &tree,
                   RandomIntGenerator<Idx> &rng) {
   Idx current_node = 0;
 
-  while (true) {
-    auto child_pair = tree.children[current_node];
+  for (std::size_t visited = 0; visited < tree.children.size(); ++visited) {
+    const auto node = static_cast<std::size_t>(current_node);
+    if (node >= tree.children.size() || node >= tree.offsets.size()) {
+      throw std::runtime_error("Invalid sparse search tree node");
+    }
+    auto child_pair = tree.children[node];
 
     // it's a leaf: child_pair contains pointers into the indices
-    if (tree.is_leaf(current_node)) {
+    if (tree.is_leaf(node)) {
+      if (child_pair.first > child_pair.second ||
+          child_pair.second > tree.indices.size()) {
+        throw std::runtime_error("Invalid sparse search tree leaf range");
+      }
       return child_pair;
+    }
+    if (node >= tree.hyperplanes_ind.size() ||
+        node >= tree.hyperplanes_data.size() ||
+        tree.hyperplanes_ind[node].size() !=
+            tree.hyperplanes_data[node].size()) {
+      throw std::runtime_error("Invalid sparse search tree hyperplane");
     }
 
     // it's a node, find the child to go to
     auto side = select_side_sparse(
-        ind_start, ind_size, data_start, tree.hyperplanes_ind[current_node],
-        tree.hyperplanes_data[current_node], tree.offsets[current_node], rng);
+        ind_start, ind_size, data_start, tree.hyperplanes_ind[node],
+        tree.hyperplanes_data[node], tree.offsets[node], rng);
     if (side == 0) {
       current_node = child_pair.first; // go left
     } else {
       current_node = child_pair.second; // go right
     }
   }
+  throw std::runtime_error("Sparse search tree traversal did not reach a leaf");
 }
 
 template <typename In, typename Idx>

@@ -63,7 +63,9 @@
 #' @param max_candidates Maximum number of candidate neighbors to try for each
 #'   item in each iteration. Use relative to `k` to emulate the "rho"
 #'   sampling parameter in the nearest neighbor descent paper. By default, this
-#'   is set to `k` or `60`, whichever is smaller.
+#'   is set to `k` or `60`, whichever is smaller. When `n_iters` is positive,
+#'   `max_candidates` cannot exceed the number of observations. With
+#'   `n_iters = 0`, no candidate heaps are allocated.
 #' @param delta The minimum relative change in the neighbor graph allowed before
 #'   early stopping. Should be a value between 0 and 1. The smaller the value,
 #'   the smaller the amount of progress between iterations is allowed. Default
@@ -560,20 +562,6 @@ query_prepared_index <- function(
 #'   Numeric feature values must be finite: `NA`, `NaN`, `Inf` and `-Inf`
 #'   are not allowed.
 #' @param k Number of nearest neighbors to return.
-#' @param epsilon Controls trade-off between accuracy and search cost, as
-#'   described by Iwasaki and Miyazaki (2018). Setting `epsilon` to a positive
-#'   value specifies a distance tolerance on whether to explore the neighbors of
-#'   candidate points. The larger the value, the more neighbors will be
-#'   searched. A value of 0.1 allows query-candidate distances to be 10% larger
-#'   than the current most-distant neighbor of the query point, 0.2 means 20%,
-#'   and so on. Suggested values are between 0-0.5, although this value is
-#'   highly dependent on the distribution of distances in the dataset (higher
-#'   dimensional data should choose a smaller cutoff). Too large a value of
-#'   `epsilon` will result in the query search approaching brute force
-#'   comparison. Use this parameter in conjunction with `max_search_fraction` to
-#'   prevent excessive run time. Default is 0.1. If you set `verbose = TRUE`,
-#'   statistics of the number of distance calculations will be logged which can
-#'   help you tune `epsilon`.
 #' @inheritParams graph_knn_query
 #' @param n_threads Number of threads to use.
 #' @param init Starting neighbors for each query. By default an ordinary
@@ -1109,7 +1097,9 @@ random_knn <-
 #' @param max_candidates Maximum number of candidate neighbors to try for each
 #'   item in each iteration. Use relative to `k` to emulate the "rho"
 #'   sampling parameter in the nearest neighbor descent paper. By default, this
-#'   is set to `k` or `60`, whichever is smaller.
+#'   is set to `k` or `60`, whichever is smaller. When `n_iters` is positive,
+#'   `max_candidates` cannot exceed the number of observations. With
+#'   `n_iters = 0`, no candidate heaps are allocated.
 #' @param delta The minimum relative change in the neighbor graph allowed before
 #'   early stopping. Should be a value between 0 and 1. The smaller the value,
 #'   the smaller the amount of progress between iterations is allowed. Default
@@ -1252,7 +1242,11 @@ nnd_knn <- function(
   n_threads <- check_n_threads(n_threads)
   check_delta(delta)
   n_iters <- check_optional_count(n_iters, "n_iters", min = 0L)
-  max_candidates <- check_optional_count(max_candidates, "max_candidates")
+  max_candidates <- check_optional_count(
+    max_candidates,
+    "max_candidates",
+    max = .Machine$integer.max
+  )
 
   actual_metric <-
     get_actual_metric(use_alt_metric, metric, data, verbose, for_build = TRUE)
@@ -1296,7 +1290,11 @@ nnd_knn_prepared <- function(
   progress <- match.arg(tolower(progress), c("bar", "dist"))
   check_delta(delta)
   n_iters <- check_optional_count(n_iters, "n_iters", min = 0L)
-  max_candidates <- check_optional_count(max_candidates, "max_candidates")
+  max_candidates <- check_optional_count(
+    max_candidates,
+    "max_candidates",
+    max = .Machine$integer.max
+  )
   actual_metric <- get_actual_metric(
     use_alt_metric,
     metric,
@@ -1350,11 +1348,20 @@ nnd_knn_impl <- function(
   if (!is.character(init) && is.null(k)) {
     k <- ncol(init$idx)
   }
+  if (is.character(init)) {
+    if (is.null(k)) {
+      stop("Must provide k")
+    }
+    check_k(k, n_reference)
+  }
   if (is.null(max_candidates)) {
     max_candidates <- min(k, 60)
   }
   if (is.null(n_iters)) {
     n_iters <- max(5, round(log2(n_reference)))
+  }
+  if (n_iters > 0L && max_candidates > n_reference) {
+    stop("max_candidates must not exceed the number of observations")
   }
   nnd_args <- list(
     metric = actual_metric,
@@ -1368,10 +1375,6 @@ nnd_knn_impl <- function(
     progress_type = progress
   )
   if (is.character(init)) {
-    if (is.null(k)) {
-      stop("Must provide k")
-    }
-    check_k(k, n_reference)
     tsmessage("Initializing neighbors using '", init, "' method")
     if (init == "tree") {
       if (is.list(init_args)) {
@@ -1871,20 +1874,16 @@ random_knn_query <-
 #'       If the input distances are omitted, they will be calculated for you.
 #'  1. A random projection forest, such as that returned from [rpf_build()] or
 #'     [rpf_knn()] with `ret_forest = TRUE`.
-#' @param epsilon Controls trade-off between accuracy and search cost, as
-#'   described by Iwasaki and Miyazaki (2018), by specifying a distance
-#'   tolerance on whether to explore the neighbors of candidate points. The
-#'   larger the value, the more neighbors will be searched. A value of 0.1
-#'   allows query-candidate distances to be 10% larger than the current
-#'   most-distant neighbor of the query point, 0.2 means 20%, and so on.
-#'   Suggested values are between 0-0.5, although this value is highly dependent
-#'   on the distribution of distances in the dataset (higher dimensional data
-#'   should choose a smaller cutoff). Too large a value of `epsilon` will result
-#'   in the query search approaching brute force comparison. Use this parameter
-#'   in conjunction with `max_search_fraction` and [prepare_search_graph()] to
-#'   prevent excessive run time. Default is 0.1. If you set `verbose = TRUE`,
-#'   statistics of the number of distance calculations will be logged which
-#'   can help you tune `epsilon`.
+#' @param epsilon Controls how far to explore beyond the current neighbors
+#'   during graph search (Iwasaki and Miyazaki, 2018). The search multiplies
+#'   the distance to the farthest current neighbor by `1 + epsilon` on the
+#'   internal distance scale. Default Euclidean search uses squared distances,
+#'   so `epsilon = 0.1` (the default) allows an ordinary Euclidean distance
+#'   about 4.88% larger (`sqrt(1.1) - 1`). With `use_alt_metric = FALSE` for
+#'   the search or when building the index, the same value allows 10% more
+#'   Euclidean distance. Larger values can improve accuracy at the cost of
+#'   more distance calculations. Use `verbose = TRUE` to see the counts and
+#'   `max_search_fraction` to limit the work.
 #' @param max_search_fraction Maximum fraction of reference observations to
 #'   score per query during graph traversal. The default is 1. At 0, the
 #'   search returns the starting neighbors. Finding those starting neighbors

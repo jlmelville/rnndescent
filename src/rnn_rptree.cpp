@@ -18,7 +18,6 @@
 //  along with rnndescent.  If not, see <http://www.gnu.org/licenses/>.
 
 #include <algorithm>
-#include <array>
 #include <cmath>
 #include <string_view>
 #include <type_traits>
@@ -53,36 +52,13 @@ using Rcpp::LogicalMatrix;
 using Rcpp::NumericMatrix;
 using Rcpp::NumericVector;
 
-// needed for RP Tree calculations
-// https://github.com/lmcinnes/pynndescent/blob/db258cea34cce7e11e90a460c1f8a0bd8b69f1c1/pynndescent/pynndescent_.py#L764
-// angular metrics currently are:
-// "cosine", "dot", "correlation", "dice", "jaccard", "hellinger", "hamming",
-// other metrics are considered to be euclidean.
-constexpr std::size_t n_angular_metrics = 10;
-constexpr std::array<std::string_view, n_angular_metrics> angular_metrics{{
-    "cosine",
-    "alternative-cosine",
-    "correlation",
-    "dot",
-    "dice",
-    "hamming",
-    "hellinger",
-    "alternative-hellinger",
-    "jaccard",
-    "alternative-jaccard",
-}};
-
-constexpr bool angular_metric_names_are_complete() {
-  for (const auto metric : angular_metrics) {
-    if (metric.empty()) {
-      return false;
-    }
-  }
-  return true;
-}
-
-static_assert(angular_metric_names_are_complete(),
-              "angular_metrics entries must be non-empty");
+// An alternative scoring transform must preserve the explicit split geometry.
+constexpr std::string_view angular_metrics[] = {
+    "cosine",  "alternative-cosine",  "correlation",
+    "dot",     "alternative-dot",     "dice",
+    "hamming", "hellinger",           "alternative-hellinger",
+    "jaccard", "alternative-jaccard",
+};
 
 bool is_angular_metric(const std::string &metric) {
   const std::string_view metric_view(metric.data(), metric.size());
@@ -820,9 +796,10 @@ List rnn_sparse_rp_forest_implicit_build(
 template <typename Out, typename Idx>
 List rnn_rp_forest_search_implicit(
     const tdoann::BaseDistance<Out, Idx> &distance, const List &search_forest,
-    uint32_t n_nbrs, bool cache, std::size_t n_threads, bool verbose,
-    std::size_t queries_per_worker = 1) {
-  auto search_forest_cpp = r_to_search_forest_implicit<Idx>(search_forest);
+    std::size_t n_reference, uint32_t n_nbrs, bool cache, std::size_t n_threads,
+    bool verbose, std::size_t queries_per_worker = 1) {
+  auto search_forest_cpp =
+      r_to_search_forest_implicit<Idx>(search_forest, n_reference);
 
   rnndescent::ParallelIntRNGAdapter<Idx, rnndescent::DQIntSampler> rng_provider;
   RParallelExecutor executor;
@@ -856,7 +833,8 @@ List rp_forest_search(const Matrix &query, const Matrix &reference,
     using In = typename tdoann::DistanceTraits<decltype(distance_ptr)>::Input;
     using Idx = typename tdoann::DistanceTraits<decltype(distance_ptr)>::Index;
 
-    auto search_forest_cpp = r_to_search_forest<In, Idx>(search_forest);
+    auto search_forest_cpp = r_to_search_forest<In, Idx>(
+        search_forest, reference.ncol(), reference.nrow());
 
     rnndescent::ParallelIntRNGAdapter<Idx, rnndescent::DQIntSampler>
         rng_provider;
@@ -886,8 +864,8 @@ List rp_forest_search(const Matrix &query, const Matrix &reference,
         std::is_same_v<Matrix, LogicalMatrix> &&
         find_packed_distance_func<RNN_DEFAULT_DIST, RNN_DEFAULT_IDX>(metric);
     auto result = rnn_rp_forest_search_implicit(
-        *distance_ptr, search_forest, n_nbrs, cache, n_threads, verbose,
-        packed ? tdoann::grouped_queries_per_worker : 1U);
+        *distance_ptr, search_forest, reference.ncol(), n_nbrs, cache,
+        n_threads, verbose, packed ? tdoann::grouped_queries_per_worker : 1U);
     if (prepared_query != R_NilValue) {
       prepared_query_slot(prepared_query) = std::move(distance_ptr);
     }
@@ -940,7 +918,8 @@ List rnn_sparse_rp_forest_search(
     using In = typename tdoann::DistanceTraits<decltype(distance_ptr)>::Input;
     using Idx = typename tdoann::DistanceTraits<decltype(distance_ptr)>::Index;
 
-    auto search_forest_cpp = r_to_sparse_search_forest<In, Idx>(search_forest);
+    auto search_forest_cpp = r_to_sparse_search_forest<In, Idx>(
+        search_forest, ref_ptr.size() - 1, ndim);
 
     rnndescent::ParallelIntRNGAdapter<Idx, rnndescent::DQIntSampler>
         rng_provider;
@@ -957,8 +936,9 @@ List rnn_sparse_rp_forest_search(
     auto distance_ptr =
         create_sparse_query_distance(ref_ind, ref_ptr, ref_data, query_ind,
                                      query_ptr, query_data, ndim, metric);
-    auto result = rnn_rp_forest_search_implicit(
-        *distance_ptr, search_forest, n_nbrs, cache, n_threads, verbose);
+    auto result = rnn_rp_forest_search_implicit(*distance_ptr, search_forest,
+                                                ref_ptr.size() - 1, n_nbrs,
+                                                cache, n_threads, verbose);
     if (prepared_query != R_NilValue) {
       prepared_query_slot(prepared_query) = std::move(distance_ptr);
     }
@@ -984,34 +964,23 @@ ScoringLeaves scoring_leaves(const List &tree, bool implicit, int n_points) {
   Rcpp::LogicalVector leaves;
   if (implicit) {
     const IntegerMatrix normals = tree["normal_indices"];
-    if (normals.ncol() != 2) {
-      Rcpp::stop("Invalid implicit forest normal indices");
-    }
+    check_implicit_search_tree(children, indices, normals, n_points);
     leaves = normals(_, 0) == -1;
   } else {
     const NumericVector offsets = tree["offsets"];
+    if (offsets.size() != children.nrow()) {
+      Rcpp::stop("Invalid search tree dimensions");
+    }
+    check_search_tree_structure(children, indices, children.nrow(), n_points,
+                                [&](int i) { return std::isnan(offsets[i]); });
     leaves = Rcpp::is_na(offsets);
-  }
-  if (children.ncol() != 2 || leaves.size() != children.nrow()) {
-    Rcpp::stop("Forest leaf markers and children must have matching rows");
   }
 
   ScoringLeaves result;
-  result.indices.reserve(indices.size());
-  for (const int id : indices) {
-    if (id < -1 || id >= n_points) {
-      Rcpp::stop("Forest member index out of range");
-    }
-    result.indices.push_back(static_cast<ScoringLeaves::Index>(id));
-  }
+  result.indices.assign(indices.begin(), indices.end());
   for (int i = 0; i < children.nrow(); ++i) {
     if (leaves[i]) {
-      const int first = children(i, 0);
-      const int last = children(i, 1);
-      if (first < 0 || last < first || last > indices.size()) {
-        Rcpp::stop("Forest leaf range outside member indices");
-      }
-      result.children.emplace_back(first, last);
+      result.children.emplace_back(children(i, 0), children(i, 1));
     }
   }
   return result;

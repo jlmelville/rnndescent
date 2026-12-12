@@ -39,20 +39,16 @@ are not allowed.}
 
 \item{k}{Number of nearest neighbors to return.}
 
-\item{epsilon}{Controls trade-off between accuracy and search cost, as
-described by Iwasaki and Miyazaki (2018). Setting \code{epsilon} to a positive
-value specifies a distance tolerance on whether to explore the neighbors of
-candidate points. The larger the value, the more neighbors will be
-searched. A value of 0.1 allows query-candidate distances to be 10\% larger
-than the current most-distant neighbor of the query point, 0.2 means 20\%,
-and so on. Suggested values are between 0-0.5, although this value is
-highly dependent on the distribution of distances in the dataset (higher
-dimensional data should choose a smaller cutoff). Too large a value of
-\code{epsilon} will result in the query search approaching brute force
-comparison. Use this parameter in conjunction with \code{max_search_fraction} to
-prevent excessive run time. Default is 0.1. If you set \code{verbose = TRUE},
-statistics of the number of distance calculations will be logged which can
-help you tune \code{epsilon}.}
+\item{epsilon}{Controls how far to explore beyond the current neighbors
+during graph search (Iwasaki and Miyazaki, 2018). The search multiplies
+the distance to the farthest current neighbor by \code{1 + epsilon} on the
+internal distance scale. Default Euclidean search uses squared distances,
+so \code{epsilon = 0.1} (the default) allows an ordinary Euclidean distance
+about 4.88\% larger (\code{sqrt(1.1) - 1}). With \code{use_alt_metric = FALSE} for
+the search or when building the index, the same value allows 10\% more
+Euclidean distance. Larger values can improve accuracy at the cost of
+more distance calculations. Use \code{verbose = TRUE} to see the counts and
+\code{max_search_fraction} to limit the work.}
 
 \item{max_search_fraction}{Maximum fraction of reference observations to
 score per query during graph traversal. The default is 1. At 0, the

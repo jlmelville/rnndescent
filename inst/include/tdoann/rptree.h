@@ -35,6 +35,7 @@
 #include <functional>
 #include <limits>
 #include <numeric>
+#include <stdexcept>
 #include <tuple>
 #include <type_traits>
 #include <unordered_set>
@@ -746,23 +747,35 @@ search_leaf_range(const SearchTree<In, Idx> &tree,
                   RandomIntGenerator<Idx> &rng) {
   Idx current_node = 0;
 
-  while (true) {
-    auto child_pair = tree.children[current_node];
+  for (std::size_t visited = 0; visited < tree.children.size(); ++visited) {
+    const auto node = static_cast<std::size_t>(current_node);
+    if (node >= tree.children.size() || node >= tree.offsets.size()) {
+      throw std::runtime_error("Invalid search tree node");
+    }
+    auto child_pair = tree.children[node];
 
     // it's a leaf: child_pair contains pointers into the indices
-    if (tree.is_leaf(current_node)) {
+    if (tree.is_leaf(node)) {
+      if (child_pair.first > child_pair.second ||
+          child_pair.second > tree.indices.size()) {
+        throw std::runtime_error("Invalid search tree leaf range");
+      }
       return child_pair;
+    }
+    if (node >= tree.hyperplanes.size()) {
+      throw std::runtime_error("Invalid search tree hyperplane");
     }
 
     // it's a node, find the child to go to
-    auto side = select_side(obs_it, tree.hyperplanes[current_node],
-                            tree.offsets[current_node], rng);
+    auto side =
+        select_side(obs_it, tree.hyperplanes[node], tree.offsets[node], rng);
     if (side == 0) {
       current_node = child_pair.first; // go left
     } else {
       current_node = child_pair.second; // go right
     }
   }
+  throw std::runtime_error("Search tree traversal did not reach a leaf");
 }
 
 template <typename In, typename Idx>

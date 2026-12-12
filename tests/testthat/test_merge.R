@@ -71,6 +71,32 @@ test_that("merging an empty list returns an empty list", {
   expect_equal(list(), merge_knn(list()))
 })
 
+test_that("merge_knn rejects zero-width output graphs", {
+  zero_width <- list(
+    idx = matrix(integer(), nrow = 3, ncol = 0),
+    dist = matrix(numeric(), nrow = 3, ncol = 0)
+  )
+  error <- "First NN graph must contain at least one neighbor column"
+
+  expect_error(merge_knn(list(zero_width)), error, fixed = TRUE)
+  expect_error(
+    merge_knn(list(zero_width), is_query = TRUE, n_threads = 1),
+    error,
+    fixed = TRUE
+  )
+})
+
+test_that("later empty graphs leave the merge unchanged", {
+  first <- list(idx = matrix(1:3, 3, 1), dist = matrix(0, 3, 1))
+  empty <- list(idx = matrix(integer(), 3, 0), dist = matrix(numeric(), 3, 0))
+  for (query in c(FALSE, TRUE)) {
+    expect_identical(
+      merge_knn(list(first, empty), is_query = query, n_threads = 2),
+      merge_knn(list(first), is_query = query, n_threads = 2)
+    )
+  }
+})
+
 test_that("merge_knn rejects invalid n_threads values", {
   expect_error(
     merge_knn(list(ui10rnn1, ui10rnn2), n_threads = -1),

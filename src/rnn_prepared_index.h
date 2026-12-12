@@ -99,18 +99,6 @@ struct PreparedLogicalIndex {
   tdoann::BinaryDistanceFunc<Out, Idx> calculate;
 };
 
-// Check the offsets and feature bounds before using them to traverse storage.
-inline void check_prepared_sparse_storage(const Rcpp::IntegerVector &ind,
-                                          const Rcpp::IntegerVector &ptr,
-                                          R_xlen_t data_size, int n_features) {
-  if (ptr.size() == 0 || ptr[0] != 0 || ptr[ptr.size() - 1] != data_size ||
-      ind.size() != data_size || !std::is_sorted(ptr.begin(), ptr.end()) ||
-      std::any_of(ind.begin(), ind.end(),
-                  [n_features](int i) { return i < 0 || i >= n_features; })) {
-    Rcpp::stop("Invalid sparse storage for prepared search");
-  }
-}
-
 class PreparedIndexQuery final
     : public tdoann::VectorDistance<RNN_DEFAULT_IN, RNN_DEFAULT_DIST,
                                     RNN_DEFAULT_IDX> {

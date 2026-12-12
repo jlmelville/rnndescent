@@ -354,7 +354,7 @@ struct NNHeap {
       : n_points(n_points), n_nbrs(n_nbrs),
         idx(detail::heap_row_offset(n_points, n_nbrs), npos()),
         dist(detail::heap_row_offset(n_points, n_nbrs), max_dist_func()),
-        n_nbrs1(n_nbrs - 1) {}
+        n_nbrs1(n_nbrs == 0 ? 0 : n_nbrs - 1) {}
 
   NNHeap(const NNHeap &) = default;
   auto operator=(const NNHeap &) -> NNHeap & = default;
@@ -435,6 +435,9 @@ struct NNHeap {
 
   // NOLINTBEGIN(readability-identifier-length)
   void deheap_sort(Idx i) {
+    if (n_nbrs == 0) {
+      return;
+    }
     const std::size_t neighbors_start = detail::heap_row_offset(i, n_nbrs);
     tdoann::deheap_sort(idx, dist, neighbors_start, neighbors_start + n_nbrs1);
   }

@@ -40,6 +40,7 @@
 #include "rnn_prepared_index.h"
 #include "rnn_progress.h"
 #include "rnn_rtoheap.h"
+#include "rnn_util.h"
 
 using Rcpp::IntegerMatrix;
 using Rcpp::IntegerVector;
@@ -467,8 +468,8 @@ List rnn_query_prepared_sparse(SEXP handle, const IntegerVector &query_ind,
   const auto &index = rnndescent::prepared_index<Index>(
       handle, rnndescent::prepared_sparse_index_tag());
   check_prepared_query_shape(index, ndim, k);
-  rnndescent::check_prepared_sparse_storage(query_ind, query_ptr,
-                                            query_data.size(), ndim);
+  rnndescent::check_sparse_storage(query_ind, query_ptr, query_data.size(),
+                                   ndim);
   const Rcpp::RNGScope scope;
   rnndescent::PreparedSparseQuery distance(index, query_ind, query_ptr,
                                            query_data);

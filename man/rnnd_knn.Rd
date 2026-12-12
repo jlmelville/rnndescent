@@ -153,7 +153,9 @@ be updated at each iteration.}
 \item{max_candidates}{Maximum number of candidate neighbors to try for each
 item in each iteration. Use relative to \code{k} to emulate the "rho"
 sampling parameter in the nearest neighbor descent paper. By default, this
-is set to \code{k} or \code{60}, whichever is smaller.}
+is set to \code{k} or \code{60}, whichever is smaller. When \code{n_iters} is positive,
+\code{max_candidates} cannot exceed the number of observations. With
+\code{n_iters = 0}, no candidate heaps are allocated.}
 
 \item{weight_by_degree}{If \code{TRUE}, then candidates for the local join are
 weighted according to their in-degree, so that if there are more than

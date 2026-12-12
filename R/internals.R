@@ -107,6 +107,14 @@ check_square_graph <- function(
   }
 
   if (methods::is(graph, "sparseMatrix")) {
+    graph_validity <- methods::validObject(graph, test = TRUE)
+    if (!isTRUE(graph_validity)) {
+      stop(
+        graph_name,
+        " has invalid sparse storage: ",
+        paste(graph_validity, collapse = "; ")
+      )
+    }
     graph_dim <- dim(graph)
     if (graph_dim[1] != n_reference || graph_dim[2] != n_reference) {
       stop(
@@ -376,6 +384,9 @@ is_sparse <- function(x) {
 
 validate_merge_graphs <- function(graphs, is_query) {
   validate_nn_graph(graphs[[1L]], is_query = is_query)
+  if (ncol(graphs[[1L]]$idx) == 0L) {
+    stop("First NN graph must contain at least one neighbor column")
+  }
   first_nr <- nrow(graphs[[1L]]$idx)
   for (graph in graphs[-1L]) {
     validate_nn_graph(graph, is_query = is_query)

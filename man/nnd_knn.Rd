@@ -140,7 +140,9 @@ By default, this will be chosen based on the number of observations in
 \item{max_candidates}{Maximum number of candidate neighbors to try for each
 item in each iteration. Use relative to \code{k} to emulate the "rho"
 sampling parameter in the nearest neighbor descent paper. By default, this
-is set to \code{k} or \code{60}, whichever is smaller.}
+is set to \code{k} or \code{60}, whichever is smaller. When \code{n_iters} is positive,
+\code{max_candidates} cannot exceed the number of observations. With
+\code{n_iters = 0}, no candidate heaps are allocated.}
 
 \item{delta}{The minimum relative change in the neighbor graph allowed before
 early stopping. Should be a value between 0 and 1. The smaller the value,

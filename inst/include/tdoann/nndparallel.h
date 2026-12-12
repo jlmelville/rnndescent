@@ -333,7 +333,11 @@ void nnd_build_parallel(NNDHeap<Out, Idx> &current_graph, LocalJoin &local_join,
                         double delta, NNDProgressBase &progress,
                         std::size_t n_threads, const Executor &executor,
                         Populate populate) {
+  if (n_iters == 0) {
+    return;
+  }
   const std::size_t n_points = current_graph.n_points;
+  check_candidate_width<Out, Idx>(n_points, max_candidates);
 
   for (auto iter = 0U; iter < n_iters; iter++) {
     NNHeap<Out, Idx> new_nbrs(n_points, max_candidates);

@@ -549,6 +549,34 @@ test_that("rp tree query rejects forests built for different reference data", {
   )
 })
 
+test_that("dot scoring preserves angular splits in explicit forests", {
+  x <- as.matrix(iris[seq(1, 150, by = 5), 1:4])
+  for (data in list(x, Matrix::Matrix(x, sparse = TRUE))) {
+    for (method in c("build", "knn")) {
+      trees <- function(alt) {
+        set.seed(77)
+        dqrng::dqset.seed(13L)
+        args <- list(
+          data = data,
+          metric = "dot",
+          use_alt_metric = alt,
+          margin = "explicit",
+          n_trees = 2,
+          leaf_size = 5
+        )
+        if (method == "build") {
+          do.call(rpf_build, args)$trees
+        } else {
+          do.call(rpf_knn, c(args, list(k = 3, ret_forest = TRUE)))$forest$trees
+        }
+      }
+      plain <- trees(FALSE)
+      expect_equal(plain[[1]]$offsets[1], 0)
+      expect_identical(trees(TRUE), plain)
+    }
+  }
+})
+
 test_that("explicit-margin RP-tree builds classify dice and hamming as angular", {
   # fmt: skip
   binary_data <- matrix(
@@ -755,6 +783,110 @@ test_that("rp tree query validates malformed forest objects", {
     rpf_knn_query(ui4, ui6, forest = missing_hyperplanes, k = 4, n_threads = 0),
     "Explicit dense forest tree 2 must contain 'hyperplanes'",
     fixed = TRUE
+  )
+
+  internal <- which(!is.na(forest$trees[[1]]$offsets))[1L]
+  cyclic <- forest
+  cyclic$trees[[1]]$children[internal, 1L] <- internal - 1L
+  expect_error(
+    rpf_knn_query(ui4, ui6, forest = cyclic, k = 4, n_threads = 0),
+    "Invalid child topology"
+  )
+
+  expect_error(
+    rpf_filter(brute_force_knn(ui6, k = 3), forest = cyclic),
+    "Invalid child topology"
+  )
+
+  deep_forest <- rpf_build(
+    ui10,
+    n_trees = 1,
+    leaf_size = 2,
+    n_threads = 0
+  )
+  internal_nodes <- which(!is.na(deep_forest$trees[[1]]$offsets))
+  descendant <- internal_nodes[internal_nodes > 1L][1L]
+  ancestor_cycle <- deep_forest
+  ancestor_cycle$trees[[1]]$children[descendant, 1L] <- 0L
+  expect_error(
+    rpf_knn_query(
+      ui10[1:4, , drop = FALSE],
+      ui10,
+      forest = ancestor_cycle,
+      k = 4,
+      n_threads = 0
+    ),
+    "Invalid child topology"
+  )
+
+  bad_child <- forest
+  bad_child$trees[[1]]$children[internal, 1L] <-
+    nrow(bad_child$trees[[1]]$children)
+  expect_error(
+    rpf_knn_query(ui4, ui6, forest = bad_child, k = 4, n_threads = 0),
+    "Invalid child topology"
+  )
+
+  bad_shape <- forest
+  bad_shape$trees[[1]]$offsets <- bad_shape$trees[[1]]$offsets[-1L]
+  expect_error(
+    rpf_knn_query(ui4, ui6, forest = bad_shape, k = 4, n_threads = 0),
+    "Invalid explicit search tree dimensions",
+    fixed = TRUE
+  )
+
+  leaf <- which(is.na(forest$trees[[1]]$offsets))[1L]
+  bad_leaf <- forest
+  bad_leaf$trees[[1]]$children[leaf, 2L] <-
+    length(bad_leaf$trees[[1]]$indices) + 1L
+  expect_error(
+    rpf_knn_query(ui4, ui6, forest = bad_leaf, k = 4, n_threads = 0),
+    "Invalid search tree leaf range"
+  )
+
+  bad_member <- forest
+  bad_member$trees[[1]]$indices[1L] <-
+    length(bad_member$trees[[1]]$indices)
+  expect_error(
+    rpf_knn_query(ui4, ui6, forest = bad_member, k = 4, n_threads = 0),
+    "Invalid reference index in search tree members"
+  )
+})
+
+test_that("rp tree query validates implicit and sparse forest storage", {
+  implicit <- rpf_build(
+    ui6,
+    n_trees = 1,
+    leaf_size = 3,
+    margin = "implicit",
+    n_threads = 0
+  )
+  bad_normal <- implicit
+  internal <- which(bad_normal$trees[[1]]$normal_indices[, 1L] != -1L)[1L]
+  bad_normal$trees[[1]]$normal_indices[internal, 1L] <- nrow(ui6)
+  expect_error(
+    rpf_knn_query(ui4, ui6, forest = bad_normal, k = 4, n_threads = 0),
+    "Invalid reference index in search tree normal"
+  )
+
+  sparse <- rpf_build(
+    ui10sp6,
+    n_trees = 1,
+    leaf_size = 2,
+    margin = "explicit",
+    n_threads = 0
+  )
+  bad_ptr <- sparse
+  bad_ptr$trees[[1]]$hyperplanes_ptr[1L] <- -1L
+  expect_error(
+    rpf_knn_query(
+      ui10sp4,
+      ui10sp6,
+      forest = bad_ptr,
+      k = 4,
+      n_threads = 0
+    ),
+    "Invalid sparse storage"
   )
 })
 

@@ -29,7 +29,9 @@
 
 #include "bitvec.h"
 #include <cstddef>
-#include <cstdlib>
+#include <limits>
+#include <stdexcept>
+#include <utility>
 
 namespace tdoann {
 
@@ -38,17 +40,35 @@ inline auto create_set(std::size_t n_points) -> BitVec {
   return BitVec(n_bitsets);
 }
 
-template <typename T> void mark_visited(BitVec &table, T candidate) {
-  auto res = std::ldiv(candidate, BITVEC_BIT_WIDTH);
-  table[res.quot].set(res.rem);
+template <typename T>
+auto visited_position(const BitVec &table, T candidate, std::size_t n_points)
+    -> std::pair<std::size_t, std::size_t> {
+  const auto candidate_index = static_cast<std::size_t>(candidate);
+  const auto block = candidate_index / BITVEC_BIT_WIDTH;
+  if (candidate_index >= n_points || block >= table.size()) {
+    throw std::out_of_range("Visited index exceeds graph bounds");
+  }
+  return {block, candidate_index % BITVEC_BIT_WIDTH};
+}
+
+// Two-argument callers know only the physical capacity. Graph searches
+// supply the exact count to exclude padding in the last block.
+template <typename T>
+void mark_visited(
+    BitVec &table, T candidate,
+    std::size_t n_points = (std::numeric_limits<std::size_t>::max)()) {
+  const auto position = visited_position(table, candidate, n_points);
+  table[position.first].set(position.second);
 }
 
 template <typename T>
-auto has_been_and_mark_visited(BitVec &table, T candidate) -> bool {
-  auto res = std::ldiv(candidate, BITVEC_BIT_WIDTH);
-  auto &chunk = table[res.quot];
-  auto is_visited = chunk.test(res.rem);
-  chunk.set(res.rem);
+auto has_been_and_mark_visited(
+    BitVec &table, T candidate,
+    std::size_t n_points = (std::numeric_limits<std::size_t>::max)()) -> bool {
+  const auto position = visited_position(table, candidate, n_points);
+  auto &chunk = table[position.first];
+  auto is_visited = chunk.test(position.second);
+  chunk.set(position.second);
   return is_visited;
 }
 

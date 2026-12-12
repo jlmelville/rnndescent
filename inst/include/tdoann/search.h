@@ -35,6 +35,7 @@
 #include "progressbase.h"
 #include <array>
 #include <cstddef>
+#include <stdexcept>
 #include <type_traits>
 #include <vector>
 
@@ -47,6 +48,10 @@ void nn_query(const SparseAdjacency<Idx> &search_graph,
               std::vector<std::size_t> &distance_counts, std::size_t n_threads,
               ProgressBase &progress, const Executor &executor,
               const CalculateFour &calculate_four) {
+  if (search_graph.n_points != distance.get_nx()) {
+    throw std::invalid_argument(
+        "Search graph size must match the reference data");
+  }
   auto worker = [&](std::size_t begin, std::size_t end) {
     non_search_query(nn_heap, distance, search_graph, epsilon,
                      max_distance_calculations, distance_counts, begin, end,
@@ -98,7 +103,7 @@ void non_search_query(NNHeap<Out, Idx> &current_graph,
         continue;
       }
       seed_set.emplace(current_graph.distance(query_idx, j), candidate_idx);
-      mark_visited(visited, candidate_idx);
+      mark_visited(visited, candidate_idx, search_graph.n_points);
     }
 
     double distance_bound =
@@ -138,7 +143,8 @@ void non_search_query(NNHeap<Out, Idx> &current_graph,
            ++k) {
         auto candidate_idx = search_graph.index(vertex_idx, k);
         if (candidate_idx == npos ||
-            has_been_and_mark_visited(visited, candidate_idx)) {
+            has_been_and_mark_visited(visited, candidate_idx,
+                                      search_graph.n_points)) {
           continue;
         }
         ++n_searches_for_query;

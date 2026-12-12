@@ -5,7 +5,6 @@
 //  GNU General Public License, version 3 or later.
 
 #include <algorithm>
-#include <cmath>
 #include <cstddef>
 #include <limits>
 #include <memory>
@@ -18,8 +17,8 @@
 
 #include "rnn_prepared_index.h"
 #include "rnn_rptree_from_r.h"
+#include "rnn_util.h"
 
-using Rcpp::IntegerMatrix;
 using Rcpp::IntegerVector;
 using Rcpp::List;
 using Rcpp::LogicalMatrix;
@@ -55,98 +54,21 @@ SEXP register_prepared_index(std::unique_ptr<Index> index, SEXP tag) {
   return handle;
 }
 
-template <typename IsLeaf>
-void check_prepared_tree(const IntegerMatrix &children,
-                         const IntegerVector &indices, int n_reference,
-                         IsLeaf is_leaf) {
-  const int n_nodes = children.nrow();
-  if (n_nodes == 0 || children.ncol() != 2 || indices.size() != n_reference) {
-    Rcpp::stop("Invalid prepared search tree dimensions");
-  }
-  for (int i = 0; i < n_nodes; ++i) {
-    const int left = children(i, 0);
-    const int right = children(i, 1);
-    if (is_leaf(i)) {
-      if (left < 0 || right < left || right > n_reference) {
-        Rcpp::stop("Invalid leaf range in prepared search tree");
-      }
-    } else if (left <= i || right <= i || left >= n_nodes || right >= n_nodes) {
-      Rcpp::stop("Invalid child in prepared search tree");
-    }
-  }
-  if (std::any_of(indices.begin(), indices.end(), [n_reference](int idx) {
-        return idx < 0 || idx >= n_reference;
-      })) {
-    Rcpp::stop("Invalid reference index in prepared search tree");
-  }
-}
-
-void check_prepared_forest(const List &forest, int n_reference, int ndim) {
-  const List trees = forest["trees"];
-  if (trees.size() == 0) {
-    Rcpp::stop("Prepared index requires at least one search tree");
-  }
-  for (const auto &entry : trees) {
-    const List tree = entry;
-    const NumericMatrix hyperplanes = tree["hyperplanes"];
-    const NumericVector offsets = tree["offsets"];
-    const IntegerMatrix children = tree["children"];
-    const IntegerVector indices = tree["indices"];
-    const int n_nodes = hyperplanes.nrow();
-    if (hyperplanes.ncol() != ndim || offsets.size() != n_nodes ||
-        children.nrow() != n_nodes) {
-      Rcpp::stop("Invalid prepared search tree dimensions");
-    }
-    check_prepared_tree(children, indices, n_reference,
-                        [&](int i) { return std::isnan(offsets[i]); });
-  }
-}
-
 auto prepared_search_graph(const List &graph, std::size_t n_reference)
     -> rnndescent::PreparedDenseIndex::Graph {
   auto row_ptr = Rcpp::as<std::vector<std::size_t>>(graph["row_ptr"]);
   auto col_idx = Rcpp::as<std::vector<RNN_DEFAULT_IDX>>(graph["col_idx"]);
   const NumericVector distances = graph["dist"];
-  if (row_ptr.size() != n_reference + 1 || row_ptr.front() != 0 ||
-      row_ptr.back() != col_idx.size() ||
+  // SparseAdjacency validates the compressed arrays. Prepared graphs also
+  // require a complete set of reference IDs, without missing entries.
+  using Graph = rnndescent::PreparedDenseIndex::Graph;
+  if (row_ptr.size() != n_reference + 1 ||
       static_cast<std::size_t>(distances.size()) != col_idx.size() ||
-      !std::is_sorted(row_ptr.begin(), row_ptr.end()) ||
-      std::any_of(
-          col_idx.begin(), col_idx.end(),
-          [n_reference](RNN_DEFAULT_IDX idx) { return idx >= n_reference; })) {
+      std::find(col_idx.begin(), col_idx.end(), Graph::npos()) !=
+          col_idx.end()) {
     Rcpp::stop("Invalid prepared search graph");
   }
   return {std::move(row_ptr), std::move(col_idx)};
-}
-
-template <typename Idx>
-auto prepare_implicit_search_forest(const List &forest, int n_reference)
-    -> std::vector<tdoann::SearchTreeImplicit<Idx>> {
-  const List trees = forest["trees"];
-  if (trees.size() == 0) {
-    Rcpp::stop("Prepared index requires at least one search tree");
-  }
-  for (const auto &entry : trees) {
-    const List tree = entry;
-    const IntegerMatrix children = tree["children"];
-    const IntegerMatrix normals = tree["normal_indices"];
-    if (normals.nrow() != children.nrow() || normals.ncol() != 2) {
-      Rcpp::stop("Invalid prepared search tree dimensions");
-    }
-    check_prepared_tree(children, tree["indices"], n_reference, [&](int i) {
-      const int left = normals(i, 0);
-      const int right = normals(i, 1);
-      if (left == -1) {
-        return true;
-      }
-      if (left < 0 || left >= n_reference || right < 0 ||
-          right >= n_reference) {
-        Rcpp::stop("Invalid reference index in prepared search tree");
-      }
-      return false;
-    });
-  }
-  return r_to_search_forest_implicit<Idx>(forest);
 }
 
 auto prepare_sparse_search_forest(const List &forest, int n_reference, int ndim)
@@ -154,28 +76,10 @@ auto prepare_sparse_search_forest(const List &forest, int n_reference, int ndim)
   using Index = rnndescent::PreparedSparseIndex;
   const std::string margin = forest["margin"];
   if (margin == "implicit") {
-    return prepare_implicit_search_forest<Index::Idx>(forest, n_reference);
+    return r_to_search_forest_implicit<Index::Idx>(forest, n_reference);
   }
-  const List trees = forest["trees"];
-  if (trees.size() == 0) {
-    Rcpp::stop("Prepared index requires at least one search tree");
-  }
-  for (const auto &entry : trees) {
-    const List tree = entry;
-    const IntegerMatrix children = tree["children"];
-    const NumericVector offsets = tree["offsets"];
-    const NumericVector hyperplanes = tree["hyperplanes_data"];
-    const IntegerVector ind = tree["hyperplanes_ind"];
-    const IntegerVector ptr = tree["hyperplanes_ptr"];
-    if (offsets.size() != children.nrow() || ptr.size() - 1 != offsets.size()) {
-      Rcpp::stop("Invalid prepared search tree dimensions");
-    }
-    rnndescent::check_prepared_sparse_storage(ind, ptr, hyperplanes.size(),
-                                              ndim);
-    check_prepared_tree(children, tree["indices"], n_reference,
-                        [&](int i) { return std::isnan(offsets[i]); });
-  }
-  return r_to_sparse_search_forest<Index::In, Index::Idx>(forest);
+  return r_to_sparse_search_forest<Index::In, Index::Idx>(forest, n_reference,
+                                                          ndim);
 }
 } // namespace
 
@@ -197,7 +101,8 @@ SEXP rnn_prepare_dense_index(const NumericMatrix &reference, const List &graph,
       get_dense_distance_funcs<Index::In, Index::Out>(metric);
   const auto ndim = static_cast<std::size_t>(reference.nrow());
   validate_haversine_ndim(ndim, metric);
-  check_prepared_forest(forest, reference.ncol(), reference.nrow());
+  auto search_forest =
+      r_to_search_forest<Index::In, Index::Idx>(forest, reference.ncol(), ndim);
   auto search_graph = prepared_search_graph(graph, reference.ncol());
   auto data = is_probability_metric(metric)
                   ? r_to_vec_for_probability<Index::In>(reference, metric,
@@ -211,9 +116,8 @@ SEXP rnn_prepare_dense_index(const NumericMatrix &reference, const List &graph,
     calculate = tdoann::correlation<Index::Out, tdoann::DataIt<Index::In>>;
   }
   auto index = std::make_unique<Index>(
-      Index{std::move(data), std::move(search_graph),
-            r_to_search_forest<Index::In, Index::Idx>(forest), ndim, metric,
-            calculate, preprocess});
+      Index{std::move(data), std::move(search_graph), std::move(search_forest),
+            ndim, metric, calculate, preprocess});
   return register_prepared_index(std::move(index),
                                  rnndescent::prepared_index_tag());
 }
@@ -234,7 +138,7 @@ SEXP rnn_prepare_logical_index(const LogicalMatrix &reference,
   }
   auto search_graph = prepared_search_graph(graph, reference.ncol());
   auto search_forest =
-      prepare_implicit_search_forest<Index::Idx>(forest, reference.ncol());
+      r_to_search_forest_implicit<Index::Idx>(forest, reference.ncol());
   auto index = std::make_unique<Index>(
       Index{pack_logical_matrix(reference), std::move(search_graph),
             std::move(search_forest),
@@ -254,7 +158,7 @@ SEXP rnn_prepare_sparse_index(const IntegerVector &ind,
       ptr.size() - 1 > std::numeric_limits<int>::max()) {
     Rcpp::stop("Expected a nonempty sparse reference");
   }
-  rnndescent::check_prepared_sparse_storage(ind, ptr, data.size(), ndim);
+  rnndescent::check_sparse_storage(ind, ptr, data.size(), ndim);
   const int n_reference = ptr.size() - 1;
   auto search_graph = prepared_search_graph(graph, n_reference);
   auto search_forest = prepare_sparse_search_forest(forest, n_reference, ndim);

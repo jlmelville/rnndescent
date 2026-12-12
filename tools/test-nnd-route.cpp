@@ -1,5 +1,6 @@
 #include "pforr.h"
 #include "rnn_nnd_route.h"
+#include "tdoann/nndcommon.h"
 
 #include <algorithm>
 #include <array>
@@ -9,6 +10,7 @@
 #include <cstdint>
 #include <functional>
 #include <iostream>
+#include <stdexcept>
 #include <utility>
 #include <vector>
 
@@ -34,6 +36,17 @@ public:
 } // namespace
 
 int main() {
+  // Check allocation arithmetic without reserving any candidate storage.
+  tdoann::check_candidate_width<float, uint32_t>(1000000, 80);
+  bool rejected = false;
+  try {
+    tdoann::check_candidate_width<float, uint32_t>(
+        std::vector<float>().max_size() / 2 + 1, 2);
+  } catch (const std::length_error &) {
+    rejected = true;
+  }
+  assert(rejected);
+
   const TestExecutor executor;
   rnndescent::RowUpdateQueues<float, uint32_t> queues;
   using Edge = tdoann::ParallelLocalJoin<float, uint32_t>::Update;

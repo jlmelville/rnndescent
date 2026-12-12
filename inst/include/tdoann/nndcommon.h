@@ -31,6 +31,7 @@
 #include <cstdint>
 #include <memory>
 #include <sstream>
+#include <stdexcept>
 #include <string>
 #include <unordered_set>
 #include <utility>
@@ -40,6 +41,20 @@
 #include "progressbase.h"
 
 namespace tdoann {
+
+// Each candidate heap allocates separate index and distance vectors.
+// Check their element counts before forming the product in NNHeap.
+template <typename Out, typename Idx>
+void check_candidate_width(std::size_t n_points, std::size_t width) {
+  if (width == 0 || width > n_points) {
+    throw std::invalid_argument(
+        "max_candidates must be between 1 and the number of observations");
+  }
+  if (n_points > std::vector<Idx>().max_size() / width ||
+      n_points > std::vector<Out>().max_size() / width) {
+    throw std::length_error("Candidate heap exceeds vector capacity");
+  }
+}
 
 // This enum exists because you can't have a virtual heap_report(NeighborHeap)
 // method because that method would have to be templated.

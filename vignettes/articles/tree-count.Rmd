@@ -10,8 +10,8 @@ knitr::opts_chunk$set(collapse = TRUE, comment = "#>", eval = FALSE)
 The RP forest initialization is intended to give NN-descent a starting set of neighbors that's
 better than random.
 
-By default, `rnnd_build()` chooses the number of initialization trees using the same formula as
-PyNNDescent, based on the number of observations, $n$:
+By default, `rnnd_build()` chooses the number of initialization trees from the number of
+observations, $n$, using the following formula.
 
 $$
 \text{trees} = \min\!\left(32,\; 5 + \operatorname{round}\!\left(n^{1/4}\right)\right).

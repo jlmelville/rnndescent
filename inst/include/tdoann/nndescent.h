@@ -224,7 +224,11 @@ void nnd_build(NNDHeap<Out, Idx> &current_graph,
                std::size_t max_candidates, uint32_t n_iters, double delta,
                bool weight_by_degree, RandomGenerator &rand,
                NNDProgressBase &progress) {
+  if (n_iters == 0) {
+    return;
+  }
   const std::size_t n_points = current_graph.n_points;
+  check_candidate_width<Out, Idx>(n_points, max_candidates);
   for (auto iter = 0U; iter < n_iters; iter++) {
     NNHeap<Out, Idx> new_nbrs(n_points, max_candidates);
     decltype(new_nbrs) old_nbrs(n_points, max_candidates);
