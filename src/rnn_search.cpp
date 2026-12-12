@@ -232,6 +232,12 @@ auto query_product_four(const float *x, const float *data,
 
   QueryKernel::Distances result{};
   for (std::size_t lane = 0; lane < ys.size(); ++lane) {
+    if constexpr (Metric == QueryProductMetric::cosine || centered) {
+      if (std::equal(x, x + dimension, ys[lane])) {
+        result[lane] = 0;
+        continue;
+      }
+    }
     const float yn = y_norm[lane];
     const float dot = product[lane];
     if constexpr (Metric == QueryProductMetric::cosine) {
@@ -244,10 +250,6 @@ auto query_product_four(const float *x, const float *data,
       result[lane] = tdoann::finish_hellinger(dot, x_norm, yn);
     } else {
       result[lane] = tdoann::finish_log_normalized_product(dot, x_norm, yn);
-    }
-    if constexpr (Metric == QueryProductMetric::cosine || centered) {
-      result[lane] = tdoann::check_angular_duplicate(result[lane], x,
-                                                     x + dimension, ys[lane]);
     }
   }
   return result;

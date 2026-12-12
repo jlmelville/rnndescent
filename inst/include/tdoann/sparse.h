@@ -461,16 +461,11 @@ Out sparse_chebyshev(
   return max_diff;
 }
 
-template <typename Out, typename IndexIt, typename DataIt>
-Out check_sparse_angular_duplicate(Out distance, IndexIt ind1, std::size_t n1,
-                                   DataIt data1, IndexIt ind2, std::size_t n2,
-                                   DataIt data2) {
-  if (angular_residual(distance) && n1 == n2 &&
-      std::equal(ind1, ind1 + n1, ind2) &&
-      std::equal(data1, data1 + n1, data2)) {
-    return 0;
-  }
-  return distance;
+template <typename IndexIt, typename DataIt>
+bool same_sparse_row(IndexIt ind1, std::size_t n1, DataIt data1, IndexIt ind2,
+                     std::size_t n2, DataIt data2) {
+  return n1 == n2 && std::equal(data1, data1 + n1, data2) &&
+         std::equal(ind1, ind1 + n1, ind2);
 }
 
 template <typename Out, typename DataIt>
@@ -483,7 +478,8 @@ Out sparse_correlation(
   Out mu_x = 0;
   Out mu_y = 0;
 
-  if (ind1_size == 0 && ind2_size == 0) {
+  if (same_sparse_row(ind1_start, ind1_size, data1_start, ind2_start, ind2_size,
+                      data2_start)) {
     return 0;
   }
 
@@ -524,13 +520,14 @@ Out sparse_correlation(
     ++union_size;
   }
 
-  // Accumulate implicit zeros in the same order for the norms and dot product.
-  sq1 += mu_x * mu_x * (ndim - ind1_size);
-  sq2 += mu_y * mu_y * (ndim - ind2_size);
-  dot_product += mu_x * mu_y * (ndim - union_size);
-  return check_sparse_angular_duplicate(
-      finish_correlation(dot_product, sq1, sq2), ind1_start, ind1_size,
-      data1_start, ind2_start, ind2_size, data2_start);
+  // Multiply by the count first. With full support the mean squared
+  // can overflow even though there are no implicit zeros to add.
+  sq1 += (ndim - ind1_size) * mu_x * mu_x;
+  sq2 += (ndim - ind2_size) * mu_y * mu_y;
+  if (union_size < ndim) {
+    dot_product += mu_x * mu_y * (ndim - union_size);
+  }
+  return finish_correlation(dot_product, sq1, sq2);
 }
 
 template <typename Out, typename DataIt, bool BranchlessMerge = false>
@@ -539,7 +536,10 @@ Out sparse_cosine(typename std::vector<std::size_t>::const_iterator ind1_start,
                   typename std::vector<std::size_t>::const_iterator ind2_start,
                   std::size_t ind2_size, DataIt data2_start,
                   std::size_t /* ndim */) {
-
+  if (same_sparse_row(ind1_start, ind1_size, data1_start, ind2_start, ind2_size,
+                      data2_start)) {
+    return 0;
+  }
   Out dot_product = 0;
   Out norm1 = 0;
   Out norm2 = 0;
@@ -599,9 +599,7 @@ Out sparse_cosine(typename std::vector<std::size_t>::const_iterator ind1_start,
     ++i2;
   }
 
-  return check_sparse_angular_duplicate(
-      finish_cosine(dot_product, norm1, norm2), ind1_start, ind1_size,
-      data1_start, ind2_start, ind2_size, data2_start);
+  return finish_cosine(dot_product, norm1, norm2);
 }
 
 template <typename Out, typename DataIt>

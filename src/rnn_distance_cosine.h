@@ -15,6 +15,7 @@
 #include <utility>
 #include <vector>
 
+#include "tdoann/distance.h"
 #include "tdoann/distancebase.h"
 
 #include "rnn_distance_batch.h"
@@ -110,12 +111,15 @@ private:
 
   float from_dot(float dot, float norm_i, float norm_j, RNN_DEFAULT_IDX i,
                  RNN_DEFAULT_IDX j) const {
-    const float distance = 1.0f - dot / (norm_i * norm_j);
-    if (!std::isfinite(distance))
-      return distance;
-    const auto first = get_x(i);
-    return tdoann::check_angular_duplicate(std::clamp(distance, 0.0f, 2.0f),
-                                           first, first + ndim, get_x(j));
+    // Each row's norm is cached once. A different norm rules out a
+    // duplicate even when the blocked dot product rounds differently.
+    if (norm_i == norm_j) {
+      const auto first = get_x(i);
+      if (i == j || std::equal(first, first + ndim, get_x(j))) {
+        return 0;
+      }
+    }
+    return tdoann::angular_distance(dot, norm_i * norm_j);
   }
 };
 

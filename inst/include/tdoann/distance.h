@@ -96,35 +96,22 @@ Out chebyshev(const It xbegin, const It xend, const It ybegin) {
   return result;
 }
 
-// Compilers can fuse different multiply-adds in the dot product and norms.
-// Verify equality before correcting a small positive distance.
-template <typename Out> bool angular_residual(Out distance) {
-  return distance > 0 && distance <= 4 * std::numeric_limits<Out>::epsilon();
-}
-
-template <typename Out, typename It>
-Out check_angular_duplicate(Out distance, It xbegin, It xend, It ybegin) {
-  return angular_residual(distance) && std::equal(xbegin, xend, ybegin)
-             ? Out{0}
-             : distance;
+// Compare before dividing so ordinary pairs need no checks on the quotient.
+// Leave nonfinite arithmetic visible to callers.
+template <typename Out> Out angular_distance(Out product, Out denominator) {
+  if (std::abs(product) > denominator && std::isfinite(product)) {
+    return product > 0 ? 0 : 2;
+  }
+  return 1 - product / denominator;
 }
 
 // Scalar and batched kernels use the same zero-norm and rounding rules.
 template <typename Out>
 Out finish_correlation(Out product, Out norm_x, Out norm_y) {
-  if (norm_x == 0 && norm_y == 0) {
-    return 0;
-  }
   if (norm_x == 0 || norm_y == 0) {
-    return 1;
+    return norm_x == norm_y ? 0 : 1;
   }
-  // For identical vectors the dot product equals both squared norms.
-  // Taking two square roots and multiplying can lose that equality.
-  const Out denominator =
-      norm_x == norm_y ? norm_x : std::sqrt(norm_x) * std::sqrt(norm_y);
-  const Out distance = 1 - product / denominator;
-  return std::isfinite(distance) ? std::clamp(distance, Out{0}, Out{2})
-                                 : distance;
+  return angular_distance(product, std::sqrt(norm_x) * std::sqrt(norm_y));
 }
 
 template <typename Out> Out finish_cosine(Out product, Out norm_x, Out norm_y) {
@@ -161,6 +148,9 @@ Out finish_hellinger(Out product, Out norm_x, Out norm_y) {
 
 template <typename Out, typename It>
 Out correlation(const It xbegin, const It xend, const It ybegin) {
+  if (std::equal(xbegin, xend, ybegin)) {
+    return 0;
+  }
   Out xmu = 0;
   Out ymu = 0;
   for (It xit = xbegin, yit = ybegin; xit != xend; ++xit, ++yit) {
@@ -182,12 +172,14 @@ Out correlation(const It xbegin, const It xend, const It ybegin) {
     normy += y * y;
   }
 
-  return check_angular_duplicate(finish_correlation(res, normx, normy), xbegin,
-                                 xend, ybegin);
+  return finish_correlation(res, normx, normy);
 }
 
 template <typename Out, typename It>
 Out cosine(const It xbegin, const It xend, const It ybegin) {
+  if (std::equal(xbegin, xend, ybegin)) {
+    return 0;
+  }
   Out result = 0;
   Out norm_x = 0;
   Out norm_y = 0;
@@ -200,8 +192,7 @@ Out cosine(const It xbegin, const It xend, const It ybegin) {
     norm_y += y * y;
   }
 
-  return check_angular_duplicate(finish_cosine(result, norm_x, norm_y), xbegin,
-                                 xend, ybegin);
+  return finish_cosine(result, norm_x, norm_y);
 }
 
 template <typename Out, typename It>

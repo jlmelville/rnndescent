@@ -292,7 +292,7 @@ test_that("preprocessed correlation preserves neighbors and distances", {
 })
 
 test_that("cosine and correlation distances respect both endpoints", {
-  x <- rbind(as.matrix(iris[, 1:4]), c(1, 0, 0, 0), c(1, 0.01, 0, 0))
+  x <- rbind(as.matrix(iris[, 1:4]), c(1, 0, 0, 0), c(1, 0.0008, 0, 0))
   n <- nrow(x)
   x <- rbind(x, x, -x)
   rows <- seq_len(n)
@@ -306,6 +306,74 @@ test_that("cosine and correlation distances respect both endpoints", {
       graph <- brute_force_knn(data, k = 3, metric = metric)
       expect_true(all(graph$dist[rows, 1:2] == 0), info = context)
       expect_gt(graph$dist[n, 3], 0)
+    }
+  }
+})
+
+test_that("sparse correlation handles a large constant row with no implicit zeros", {
+  x <- rbind(rep(2e19, 4), 1:4)
+  sparse <- Matrix::Matrix(x, sparse = TRUE)
+  idx <- matrix(c(1, 2, 2, 1), nrow = 2)
+  expected <- matrix(c(0, 0, 1, 1), nrow = 2)
+  expect_equal(
+    knn_distances(sparse, idx, metric = "correlation")$dist,
+    expected
+  )
+  graph <- brute_force_knn(sparse, k = 2, metric = "correlation")
+  expect_equal(graph$idx, idx)
+  expect_equal(graph$dist, expected)
+})
+
+test_that("optimized builders score self and duplicate rows exactly", {
+  set.seed(42)
+  dqrng::dqset.seed(42)
+  # Wide rows expose different accumulation orders for cached norms and
+  # blocked dot products. The small rows exercise normalized correlation.
+  fixtures <- list(
+    cosine = matrix(rnorm(32 * 1024), 32),
+    correlation = as.matrix(unique(iris[, 1:4]))[1:32, ]
+  )
+  for (metric in names(fixtures)) {
+    x <- fixtures[[metric]]
+    z <- rbind(x, x)
+    ids <- rep(seq_len(nrow(x)), 2)
+    graphs <- list(
+      rpf_knn(z, k = 6, metric = metric, n_trees = 1, leaf_size = nrow(z)),
+      rnnd_knn(z, k = 6, metric = metric, n_threads = 2),
+      nnd_knn(z, k = 6, metric = metric)
+    )
+    for (g in graphs) {
+      # Test the distances for the IDs found, independently of search recall.
+      same <- ids[g$idx] == ids
+      expect_true(any(same & g$idx != row(g$idx)))
+      expect_true(all(g$dist[same] == 0), info = metric)
+      expect_true(all(g$dist >= 0 & g$dist <= 2))
+    }
+  }
+})
+
+test_that("batched angular queries find exact copies beyond the initial neighbors", {
+  set.seed(451)
+  dqrng::dqset.seed(451)
+  x <- matrix(rnorm(17 * 65), nrow = 17)
+  query <- x[1:8, ]
+  # All rows are connected. Start away from the matches so the query
+  # kernel must score them while expanding a neighbor list.
+  init <- matrix(13:17, nrow(query), 5, byrow = TRUE)
+  for (metric in c("cosine", "correlation")) {
+    index <- rnnd_build(
+      x,
+      k = nrow(x),
+      metric = metric,
+      diversify_prob = 0,
+      pruning_degree_multiplier = NULL
+    )
+    for (g in list(
+      rnnd_query(index, query, k = 5, init = init),
+      rnnd_query(rnnd_prepare(index), query, k = 5)
+    )) {
+      expect_equal(g$idx[, 1], seq_len(nrow(query)))
+      expect_true(all(g$dist[, 1] == 0))
     }
   }
 })
