@@ -220,7 +220,9 @@ rnnd_knn(
   Maximum number of candidate neighbors to try for each item in each
   iteration. Use relative to `k` to emulate the "rho" sampling parameter
   in the nearest neighbor descent paper. By default, this is set to `k`
-  or `60`, whichever is smaller.
+  or `60`, whichever is smaller. When `n_iters` is positive,
+  `max_candidates` cannot exceed the number of observations. With
+  `n_iters = 0`, no candidate heaps are allocated.
 
 - weight_by_degree:
 

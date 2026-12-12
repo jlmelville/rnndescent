@@ -2,6 +2,22 @@
 
 ## rnndescent (development version)
 
+- Newly built explicit random projection trees for `metric = "dot"` now
+  use angular splits with either setting of `use_alt_metric`. This can
+  change approximate neighbors even with the same seed. Saved trees
+  retain their original splits.
+- Graph queries and index preparation now reject malformed sparse graphs
+  and invalid search trees before traversal.
+  [`merge_knn()`](https://jlmelville.github.io/rnndescent/reference/merge_knn.md)
+  rejects a first graph with no neighbor columns.
+- [`nnd_knn()`](https://jlmelville.github.io/rnndescent/reference/nnd_knn.md),
+  [`rnnd_knn()`](https://jlmelville.github.io/rnndescent/reference/rnnd_knn.md)
+  and
+  [`rnnd_build()`](https://jlmelville.github.io/rnndescent/reference/rnnd_build.md)
+  now reject `max_candidates` larger than the number of observations
+  when running descent. Reduce the width when working with a smaller
+  subset. Initialization alone (`n_iters = 0`) keeps accepting larger
+  widths.
 - Cosine and correlation distances now equal zero for rows that are
   finite and identical in single precision. This also applies to
   approximate searches. Previously, rounding could give a positive

@@ -204,22 +204,17 @@ graph_knn_query(
 
 - epsilon:
 
-  Controls trade-off between accuracy and search cost, as described by
-  Iwasaki and Miyazaki (2018), by specifying a distance tolerance on
-  whether to explore the neighbors of candidate points. The larger the
-  value, the more neighbors will be searched. A value of 0.1 allows
-  query-candidate distances to be 10% larger than the current
-  most-distant neighbor of the query point, 0.2 means 20%, and so on.
-  Suggested values are between 0-0.5, although this value is highly
-  dependent on the distribution of distances in the dataset (higher
-  dimensional data should choose a smaller cutoff). Too large a value of
-  `epsilon` will result in the query search approaching brute force
-  comparison. Use this parameter in conjunction with
-  `max_search_fraction` and
-  [`prepare_search_graph()`](https://jlmelville.github.io/rnndescent/reference/prepare_search_graph.md)
-  to prevent excessive run time. Default is 0.1. If you set
-  `verbose = TRUE`, statistics of the number of distance calculations
-  will be logged which can help you tune `epsilon`.
+  Controls how far to explore beyond the current neighbors during graph
+  search (Iwasaki and Miyazaki, 2018). The search multiplies the
+  distance to the farthest current neighbor by `1 + epsilon` on the
+  internal distance scale. Default Euclidean search uses squared
+  distances, so `epsilon = 0.1` (the default) allows an ordinary
+  Euclidean distance about 4.88% larger (`sqrt(1.1) - 1`). With
+  `use_alt_metric = FALSE` for the search or when building the index,
+  the same value allows 10% more Euclidean distance. Larger values can
+  improve accuracy at the cost of more distance calculations. Use
+  `verbose = TRUE` to see the counts and `max_search_fraction` to limit
+  the work.
 
 - max_search_fraction:
 
@@ -305,11 +300,11 @@ iris_ref_graph <- nnd_knn(iris_ref, k = 4)
 iris_query_nn <- graph_knn_query(iris_query, iris_ref, iris_ref_graph,
   k = 4, metric = "euclidean", verbose = TRUE
 )
-#> 22:18:14 Using alt metric 'sqeuclidean' for 'euclidean'
-#> 22:18:14 Initializing from random neighbors
-#> 22:18:14 Generating random k-nearest neighbor graph from reference with k = 4
-#> 22:18:14 Searching nearest neighbor graph with epsilon = 0.1 and max_search_fraction = 1
-#> 22:18:14 Finished
+#> 22:39:39 Using alt metric 'sqeuclidean' for 'euclidean'
+#> 22:39:39 Initializing from random neighbors
+#> 22:39:39 Generating random k-nearest neighbor graph from reference with k = 4
+#> 22:39:39 Searching nearest neighbor graph with epsilon = 0.1 and max_search_fraction = 1
+#> 22:39:39 Finished
 
 # A more complete example, converting the initial knn into a search graph
 # and using a filtered random projection forest to initialize the search

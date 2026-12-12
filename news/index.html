@@ -57,7 +57,11 @@
 
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="development version" id="rnndescent-development-version">rnndescent (development version)<a class="anchor" aria-label="anchor" href="#rnndescent-development-version"></a></h2>
-<ul><li>Cosine and correlation distances now equal zero for rows that are finite and identical in single precision. This also applies to approximate searches. Previously, rounding could give a positive distance from a row to itself. Both metrics now keep finite distances between 0 and 2 for dense and sparse inputs.</li>
+<ul><li>Newly built explicit random projection trees for <code>metric = "dot"</code> now use angular splits with either setting of <code>use_alt_metric</code>. This can change approximate neighbors even with the same seed. Saved trees retain their original splits.</li>
+<li>Graph queries and index preparation now reject malformed sparse graphs and invalid search trees before traversal. <code><a href="../reference/merge_knn.html">merge_knn()</a></code> rejects a first graph with no neighbor columns.</li>
+<li>
+<code><a href="../reference/nnd_knn.html">nnd_knn()</a></code>, <code><a href="../reference/rnnd_knn.html">rnnd_knn()</a></code> and <code><a href="../reference/rnnd_build.html">rnnd_build()</a></code> now reject <code>max_candidates</code> larger than the number of observations when running descent. Reduce the width when working with a smaller subset. Initialization alone (<code>n_iters = 0</code>) keeps accepting larger widths.</li>
+<li>Cosine and correlation distances now equal zero for rows that are finite and identical in single precision. This also applies to approximate searches. Previously, rounding could give a positive distance from a row to itself. Both metrics now keep finite distances between 0 and 2 for dense and sparse inputs.</li>
 <li>
 <code><a href="../reference/rnnd_build.html">rnnd_build()</a></code> now rejects out-of-range <code>diversify_prob</code> and <code>pruning_degree_multiplier</code> values before building the training graph or drawing random numbers.</li>
 <li>

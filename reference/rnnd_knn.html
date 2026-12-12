@@ -237,7 +237,9 @@ be updated at each iteration.</p></dd>
 <dd><p>Maximum number of candidate neighbors to try for each
 item in each iteration. Use relative to <code>k</code> to emulate the "rho"
 sampling parameter in the nearest neighbor descent paper. By default, this
-is set to <code>k</code> or <code>60</code>, whichever is smaller.</p></dd>
+is set to <code>k</code> or <code>60</code>, whichever is smaller. When <code>n_iters</code> is positive,
+<code>max_candidates</code> cannot exceed the number of observations. With
+<code>n_iters = 0</code>, no candidate heaps are allocated.</p></dd>
 
 
 <dt id="arg-weight-by-degree">weight_by_degree<a class="anchor" aria-label="anchor" href="#arg-weight-by-degree"></a></dt>

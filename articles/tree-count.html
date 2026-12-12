@@ -92,8 +92,7 @@
 <p>The RP forest initialization is intended to give NN-descent a
 starting set of neighbors that’s better than random.</p>
 <p>By default, <code><a href="../reference/rnnd_build.html">rnnd_build()</a></code> chooses the number of
-initialization trees using the same formula as PyNNDescent, based on the
-number of observations, <span class="math inline">n</span>:</p>
+initialization trees from the number of observations, <span class="math inline">n</span>, using the following formula.</p>
 <p><span class="math display">
 \text{trees} = \min\!\left(32,\; 5 +
 \operatorname{round}\!\left(n^{1/4}\right)\right).
