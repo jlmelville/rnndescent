@@ -157,9 +157,11 @@ metric.
 Numeric feature inputs must contain only finite values. `NA`, `NaN`, `Inf` and `-Inf` raise an
 error for both dense and sparse data, including query and reference inputs.
 
-Very large finite inputs can also overflow intermediate calculations and leave missing neighbors
-(`idx = 0`, `dist = NA`), including with brute force. This remains an unresolved numerical
-limitation.
+Very large finite values can overflow during conversion to single precision or in intermediate
+calculations. Even brute force can then return missing neighbors (`idx = 0`, `dist = NA`).
+For cosine and correlation, you can scale down the data in R without changing the mathematical
+distances. For example, if the largest absolute value is `1e40`, divide every coordinate in
+both the reference and query data by `1e40` before searching.
 
 ## Specialized Binary Metrics
 

@@ -96,20 +96,41 @@ Out chebyshev(const It xbegin, const It xend, const It ybegin) {
   return result;
 }
 
+template <typename It> bool same_finite_row(It x, It end, It y) {
+  if (x == end) {
+    return true;
+  }
+  // Check both ends before scanning a potentially long common prefix.
+  const auto last = std::distance(x, end) - 1;
+  if (*x != *y || *std::next(x, last) != *std::next(y, last)) {
+    return false;
+  }
+  // Distinct coordinates can both overflow to the same infinity on
+  // conversion to float. Only matching rows need the finiteness check.
+  return std::equal(x, end, y) &&
+         std::all_of(x, end, [](auto value) { return std::isfinite(value); });
+}
+
+// Compare before dividing so ordinary pairs need no checks on the quotient.
+// Leave nonfinite arithmetic visible to callers.
+template <typename Out> Out angular_distance(Out product, Out denominator) {
+  if (std::abs(product) > denominator && std::isfinite(product)) {
+    return product > 0 ? 0 : 2;
+  }
+  return 1 - product / denominator;
+}
+
 // Scalar and batched kernels use the same zero-norm and rounding rules.
 template <typename Out>
 Out finish_correlation(Out product, Out norm_x, Out norm_y) {
-  if (norm_x == 0 && norm_y == 0) {
-    return 0;
-  }
   if (norm_x == 0 || norm_y == 0) {
-    return 1;
+    return norm_x == norm_y ? 0 : 1;
   }
-  return 1 - (product / (std::sqrt(norm_x) * std::sqrt(norm_y)));
+  return angular_distance(product, std::sqrt(norm_x) * std::sqrt(norm_y));
 }
 
 template <typename Out> Out finish_cosine(Out product, Out norm_x, Out norm_y) {
-  return std::max(finish_correlation(product, norm_x, norm_y), Out{0});
+  return finish_correlation(product, norm_x, norm_y);
 }
 
 template <typename Out>
@@ -142,6 +163,9 @@ Out finish_hellinger(Out product, Out norm_x, Out norm_y) {
 
 template <typename Out, typename It>
 Out correlation(const It xbegin, const It xend, const It ybegin) {
+  if (same_finite_row(xbegin, xend, ybegin)) {
+    return 0;
+  }
   Out xmu = 0;
   Out ymu = 0;
   for (It xit = xbegin, yit = ybegin; xit != xend; ++xit, ++yit) {
@@ -168,6 +192,9 @@ Out correlation(const It xbegin, const It xend, const It ybegin) {
 
 template <typename Out, typename It>
 Out cosine(const It xbegin, const It xend, const It ybegin) {
+  if (same_finite_row(xbegin, xend, ybegin)) {
+    return 0;
+  }
   Out result = 0;
   Out norm_x = 0;
   Out norm_y = 0;

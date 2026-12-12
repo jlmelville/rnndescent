@@ -232,6 +232,12 @@ auto query_product_four(const float *x, const float *data,
 
   QueryKernel::Distances result{};
   for (std::size_t lane = 0; lane < ys.size(); ++lane) {
+    if constexpr (Metric == QueryProductMetric::cosine || centered) {
+      if (tdoann::same_finite_row(x, x + dimension, ys[lane])) {
+        result[lane] = 0;
+        continue;
+      }
+    }
     const float yn = y_norm[lane];
     const float dot = product[lane];
     if constexpr (Metric == QueryProductMetric::cosine) {

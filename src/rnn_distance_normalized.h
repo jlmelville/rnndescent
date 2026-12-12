@@ -67,6 +67,10 @@ public:
       return log_hellinger ? std::numeric_limits<float>::max() : 1.0f;
     }
     const auto row = get_x(i);
+    // The dot product of identical normalized rows can round below one.
+    if (correlation && std::equal(row, row + ndim, get_x(j))) {
+      return 0;
+    }
     const float dot = tdoann::sum_feature_products(row, row + ndim, get_x(j),
                                                    0.0f, std::multiplies<>{});
     const float similarity = std::clamp(dot, -1.0f, 1.0f);
