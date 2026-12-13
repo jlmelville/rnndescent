@@ -83,3 +83,26 @@ test_that("dense graph and index builds retain the raw RP partitions", {
     }
   }
 })
+
+test_that("parallel refinement preserves distances for normalized rows", {
+  set.seed(822)
+  x <- matrix(runif(113L * 17L), ncol = 17L)
+  initial <- rnnd_knn(x, k = 9L, init = "rand", n_iters = 0L)
+  for (metric in c("correlation", "hellinger")) {
+    for (init in list("rand", initial$idx)) {
+      graph <- rnnd_knn(
+        x,
+        k = 9L,
+        init = init,
+        metric = metric,
+        n_iters = 3L,
+        weight_by_degree = TRUE,
+        n_threads = 4L
+      )
+      expect_true(all(graph$idx > 0L))
+      expect_true(all(apply(graph$idx, 1L, anyDuplicated) == 0L))
+      expected <- knn_distances(x, graph$idx, metric = metric)
+      expect_equal_abs(graph$dist, expected$dist, tolerance = 2e-6)
+    }
+  }
+})

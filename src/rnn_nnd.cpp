@@ -274,7 +274,7 @@ List rnn_descent(const NumericMatrix &data, const IntegerMatrix &nn_idx,
         dense_build_rows(data, metric), data.nrow(), metric, n_threads);
     return nn_descent_impl(distance, nn_idx, nn_dist, max_candidates, n_iters,
                            delta, low_memory, weight_by_degree, n_threads,
-                           verbose, progress_type, GraphRouting::standard);
+                           verbose, progress_type, GraphRouting::routed);
   }
   auto distance_ptr = create_self_distance_impl<DenseDistance>(data, metric);
   if (n_threads > 0 && distance_ptr->get_nx() > 0) {
