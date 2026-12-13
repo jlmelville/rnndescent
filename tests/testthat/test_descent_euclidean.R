@@ -313,6 +313,23 @@ test_that("threaded Euclidean descent preserves neighbor quality", {
   expect_equal(sum(iris_nnd$dist), ui_edsum, tolerance = 1e-3)
 })
 
+test_that("threaded Euclidean descent agrees with direct scores for each returned edge", {
+  # Exercise full feature blocks and a tail, with duplicate and near-tied rows.
+  set.seed(32L)
+  x <- matrix(rnorm(64L * 31L), nrow = 64L)
+  x[3:7, ] <- 0
+  x[9, ] <- x[1, ]
+  x[10, ] <- x[1, ] + 1e-6
+
+  set.seed(819L)
+  dqrng::dqset.seed(24L)
+  graph <- rnnd_knn(x, k = 13L, init = "rand", n_iters = 2L, n_threads = 2L)
+
+  # The graph can vary with scheduling. A one-bit score change can break a tie.
+  direct <- knn_distances(x, graph$idx, metric = "sqeuclidean")
+  expect_identical(graph$dist, sqrt(direct$dist))
+})
+
 # Queries -----------------------------------------------------------------
 
 set.seed(1337)
