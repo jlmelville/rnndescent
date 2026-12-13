@@ -2,6 +2,16 @@
 
 ## rnndescent (development version)
 
+- Parallel
+  [`rnnd_query()`](https://jlmelville.github.io/rnndescent/reference/rnnd_query.md)
+  and
+  [`rpf_knn_query()`](https://jlmelville.github.io/rnndescent/reference/rpf_knn_query.md)
+  calls can search batches of queries faster by grouping tree searches
+  across workers.
+- Parallel graph builds with dense data and the correlation or Hellinger
+  metric can run faster, particularly with random initialization. The
+  order of candidate updates can change, so rebuilding with the same
+  seed may return different approximate neighbors.
 - Newly built explicit random projection trees for `metric = "dot"` now
   use angular splits with either setting of `use_alt_metric`. This can
   change approximate neighbors even with the same seed. Saved trees
