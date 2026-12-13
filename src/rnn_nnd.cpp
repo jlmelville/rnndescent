@@ -83,14 +83,18 @@ create_serial_local_join(const tdoann::NNDHeap<Out, Idx> &nn_heap,
                                                                   distance);
 }
 
+// Candidate population and proposal routing do not depend on whether the
+// scorer can evaluate four targets at once. Packed rows use smaller windows.
+enum class GraphRouting { standard, routed, packed };
+
 template <typename Out, typename Idx>
 List refine_from_heap(
     const tdoann::BaseDistance<Out, Idx> &distance,
     tdoann::NNDHeap<Out, Idx> &nnd_heap, std::size_t max_candidates,
     uint32_t n_iters, double delta, bool low_memory, bool weight_by_degree,
     std::size_t n_threads, bool verbose, const std::string &progress_type,
-    bool packed_binary = false,
-    const rnndescent::DenseDistanceFour<Out, Idx> *dense_kernel = nullptr) {
+    GraphRouting routing_mode,
+    const rnndescent::DenseDistanceFour<Out, Idx> &kernel = {}) {
   // fill any space in the heap with random neighbors
   fill_random(nnd_heap, distance, n_threads, verbose);
 
@@ -99,10 +103,10 @@ List refine_from_heap(
 
   if (n_threads > 0) {
     rnndescent::ParallelRNGAdapter<rnndescent::PcgRand> parallel_rand;
+    const bool routed = routing_mode != GraphRouting::standard;
     auto build = [&](auto &local_join) {
       using Routing = rnndescent::CompactCandidates<Out, Idx>;
-      if ((dense_kernel || packed_binary) &&
-          Routing::supported(n_threads, nnd_heap.idx.size())) {
+      if (routed && Routing::supported(n_threads, nnd_heap.idx.size())) {
         Routing routing;
         auto populate = [&](auto &fresh, auto &old) {
           routing.build(nnd_heap, fresh, old, weight_by_degree, parallel_rand,
@@ -118,32 +122,32 @@ List refine_from_heap(
                                  parallel_rand, n_threads, executor);
     };
 
-    if ((packed_binary || dense_kernel) && low_memory && n_threads > 1) {
+    if (routed && low_memory && n_threads > 1) {
       const auto window =
-          packed_binary ? 2048
-                        : tdoann::ParallelLocalJoin<Out, Idx>::window_size;
+          routing_mode == GraphRouting::packed
+              ? 2048
+              : tdoann::ParallelLocalJoin<Out, Idx>::window_size;
       auto direct = [&](auto score) {
         rnndescent::DirectJoin<Out, Idx, decltype(score)> join(score, window);
         build(join);
       };
-      if (dense_kernel && dense_kernel->evaluate) {
+      if (kernel.evaluate) {
         direct([&](Idx p, auto visit, auto emit) {
           rnndescent::score_candidates(
-              *dense_kernel, distance, p, visit, [](Idx) { return false; },
-              emit);
+              kernel, distance, p, visit, [](Idx) { return false; }, emit);
         });
       } else {
         direct([&](Idx p, auto visit, auto emit) {
           visit([&](Idx q) { emit(q, distance.calculate(p, q)); });
         });
       }
-    } else if (dense_kernel && low_memory) {
-      rnndescent::DenseParallelLocalJoin<Out, Idx, false> local_join(
-          *dense_kernel, distance);
+    } else if (kernel.evaluate && low_memory) {
+      rnndescent::DenseParallelLocalJoin<Out, Idx, false> local_join(kernel,
+                                                                     distance);
       build(local_join);
-    } else if (dense_kernel && dense_kernel->evaluate) {
+    } else if (kernel.evaluate) {
       rnndescent::DenseParallelLocalJoin<Out, Idx, true> local_join(
-          *dense_kernel, nnd_heap, distance);
+          kernel, nnd_heap, distance);
       build(local_join);
     } else {
       auto local_join =
@@ -152,10 +156,10 @@ List refine_from_heap(
     }
   } else {
     std::unique_ptr<tdoann::SerialLocalJoin<Out, Idx>> local_join_ptr;
-    if (low_memory && dense_kernel && dense_kernel->evaluate) {
+    if (low_memory && kernel.evaluate) {
       local_join_ptr =
           std::make_unique<rnndescent::DenseLowMemSerialLocalJoin<Out, Idx>>(
-              *dense_kernel, distance);
+              kernel, distance);
     } else {
       local_join_ptr = create_serial_local_join(nnd_heap, distance, low_memory);
     }
@@ -173,14 +177,14 @@ List nn_descent_impl(
     const tdoann::BaseDistance<Out, Idx> &distance, const IntegerMatrix &nn_idx,
     const NumericMatrix &nn_dist, std::size_t max_candidates, uint32_t n_iters,
     double delta, bool low_memory, bool weight_by_degree, std::size_t n_threads,
-    bool verbose, const std::string &progress_type, bool packed_binary = false,
-    const rnndescent::DenseDistanceFour<Out, Idx> *dense_kernel = nullptr) {
+    bool verbose, const std::string &progress_type, GraphRouting routing_mode,
+    const rnndescent::DenseDistanceFour<Out, Idx> &kernel = {}) {
   auto nnd_heap =
       r_to_knn_heap<tdoann::NNDHeap<Out, Idx>>(nn_idx, nn_dist, n_threads);
 
   return refine_from_heap(distance, nnd_heap, max_candidates, n_iters, delta,
                           low_memory, weight_by_degree, n_threads, verbose,
-                          progress_type, packed_binary, dense_kernel);
+                          progress_type, routing_mode, kernel);
 }
 
 namespace {
@@ -245,7 +249,7 @@ List refine_dense_tree(const DenseDistance &distance, std::size_t ndim,
                          n_iters, controls["delta"], controls["low_memory"],
                          controls["weight_by_degree"], n_threads, verbose,
                          Rcpp::as<std::string>(controls["progress_type"]),
-                         false, cosine ? cosine : &kernel);
+                         GraphRouting::routed, cosine ? *cosine : kernel);
 }
 
 // [[Rcpp::export]]
@@ -262,14 +266,15 @@ List rnn_descent(const NumericMatrix &data, const IntegerMatrix &nn_idx,
     kernel = distance.batch_kernel();
     return nn_descent_impl(distance, nn_idx, nn_dist, max_candidates, n_iters,
                            delta, low_memory, weight_by_degree, n_threads,
-                           verbose, progress_type, false, &kernel);
+                           verbose, progress_type, GraphRouting::routed,
+                           kernel);
   }
   if (rnndescent::uses_normalized_build_rows(metric)) {
     rnndescent::NormalizedBuildDistance distance(
         dense_build_rows(data, metric), data.nrow(), metric, n_threads);
     return nn_descent_impl(distance, nn_idx, nn_dist, max_candidates, n_iters,
                            delta, low_memory, weight_by_degree, n_threads,
-                           verbose, progress_type);
+                           verbose, progress_type, GraphRouting::standard);
   }
   auto distance_ptr = create_self_distance_impl<DenseDistance>(data, metric);
   if (n_threads > 0 && distance_ptr->get_nx() > 0) {
@@ -277,7 +282,8 @@ List rnn_descent(const NumericMatrix &data, const IntegerMatrix &nn_idx,
   }
   return nn_descent_impl(*distance_ptr, nn_idx, nn_dist, max_candidates,
                          n_iters, delta, low_memory, weight_by_degree,
-                         n_threads, verbose, progress_type, false, &kernel);
+                         n_threads, verbose, progress_type,
+                         GraphRouting::routed, kernel);
 }
 
 // [[Rcpp::export]]
@@ -313,7 +319,7 @@ List rnn_binary_tree_descent(const LogicalMatrix &data, uint32_t k,
   }
   auto result = refine_from_heap(*distance, graph, max_candidates, n_iters,
                                  delta, low_memory, weight_by_degree, n_threads,
-                                 verbose, progress_type, true);
+                                 verbose, progress_type, GraphRouting::packed);
   if (ret_forest) {
     result["forest"] = forest;
   }
@@ -331,9 +337,10 @@ List rnn_logical_descent(const LogicalMatrix &data, const IntegerMatrix &nn_idx,
   const bool packed =
       find_packed_distance_func<RNN_DEFAULT_DIST, RNN_DEFAULT_IDX>(metric) !=
       nullptr;
-  return nn_descent_impl(*distance_ptr, nn_idx, nn_dist, max_candidates,
-                         n_iters, delta, low_memory, weight_by_degree,
-                         n_threads, verbose, progress_type, packed);
+  return nn_descent_impl(
+      *distance_ptr, nn_idx, nn_dist, max_candidates, n_iters, delta,
+      low_memory, weight_by_degree, n_threads, verbose, progress_type,
+      packed ? GraphRouting::packed : GraphRouting::standard);
 }
 
 // [[Rcpp::export]]
@@ -354,7 +361,8 @@ List rnn_sparse_descent(const IntegerVector &ind, const IntegerVector &ptr,
   }
   return nn_descent_impl(*distance_ptr, nn_idx, nn_dist, max_candidates,
                          n_iters, delta, low_memory, weight_by_degree,
-                         n_threads, verbose, progress_type);
+                         n_threads, verbose, progress_type,
+                         GraphRouting::standard);
 }
 
 // NOLINTEND(modernize-use-trailing-return-type)

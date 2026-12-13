@@ -94,11 +94,7 @@ public:
                std::size_t n_threads, const tdoann::Executor &executor)
       -> std::size_t {
     auto generate = [&](std::size_t begin, std::size_t end) {
-      if (kernel.evaluate) {
-        generate_range(graph, new_nbrs, old_nbrs, begin, end);
-      } else {
-        Join::execute(graph, new_nbrs, old_nbrs, new_nbrs.n_nbrs, begin, end);
-      }
+      generate_range(graph, new_nbrs, old_nbrs, begin, end);
     };
     return this->dispatch_candidates(graph, progress, n_threads, executor,
                                      generate);
