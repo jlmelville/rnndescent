@@ -91,6 +91,13 @@ public:
   }
 
 protected:
+  // Legacy joins can still apply a whole queue. Row-indexed joins need
+  // only the pivot rows that generated proposals in this window.
+  virtual auto apply_window(NNDHeap<Out, Idx> &graph, std::size_t, std::size_t)
+      -> unsigned long {
+    return apply(graph);
+  }
+
   static void queue_update(const NNDHeap<Out, Idx> &graph,
                            std::vector<Update> &updates, Idx p, Idx q,
                            Out distance) {
@@ -119,9 +126,10 @@ protected:
                            NNDProgressBase &progress, std::size_t n_threads,
                            const Executor &executor, Worker worker)
       -> std::size_t {
-    return dispatch_candidates(
-        current_graph, progress, n_threads, executor, worker,
-        [&](std::size_t, std::size_t) { return this->apply(current_graph); });
+    return dispatch_candidates(current_graph, progress, n_threads, executor,
+                               worker, [&](std::size_t begin, std::size_t end) {
+                                 return apply_window(current_graph, begin, end);
+                               });
   }
 
 public:
@@ -166,8 +174,15 @@ public:
   }
 
   unsigned long apply(NNDHeap<Out, Idx> &current_graph) override {
+    return apply_window(current_graph, 0, edge_updates.size());
+  }
+
+private:
+  unsigned long apply_window(NNDHeap<Out, Idx> &current_graph,
+                             std::size_t begin, std::size_t end) override {
     unsigned long num_updates = 0UL;
-    for (auto &edge_set : edge_updates) {
+    for (auto row = begin; row < end; ++row) {
+      auto &edge_set = edge_updates[row];
       for (auto &[p, q, d_pq] : edge_set) {
         num_updates += current_graph.checked_push_pair(p, d_pq, q);
       }
@@ -205,8 +220,15 @@ public:
   }
 
   unsigned long apply(NNDHeap<Out, Idx> &current_graph) override {
+    return apply_window(current_graph, 0, edge_updates.size());
+  }
+
+private:
+  unsigned long apply_window(NNDHeap<Out, Idx> &current_graph,
+                             std::size_t begin, std::size_t end) override {
     unsigned long num_updates = 0;
-    for (auto &edge_set : edge_updates) {
+    for (auto row = begin; row < end; ++row) {
+      auto &edge_set = edge_updates[row];
       for (const auto &[idx_p, idx_q, dist_pq] : edge_set) {
 
         if (cache.contains(idx_p, idx_q)) {

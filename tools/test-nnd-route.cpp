@@ -10,6 +10,7 @@
 #include <cstdint>
 #include <functional>
 #include <iostream>
+#include <memory>
 #include <stdexcept>
 #include <utility>
 #include <vector>
@@ -33,6 +34,54 @@ public:
     pforr::parallel_for(begin, end, counted, n_threads, grain_size);
   }
 };
+
+void check_join_windows(const TestExecutor &executor) {
+  using Join = tdoann::ParallelLocalJoin<float, uint32_t>;
+  constexpr uint32_t width = Join::window_size;
+  constexpr uint32_t rows = 2 * width + 3;
+  struct Distance : tdoann::BaseDistance<float> {
+    std::size_t get_nx() const override { return rows; }
+    std::size_t get_ny() const override { return rows; }
+    float calculate(const uint32_t &p, const uint32_t &q) const override {
+      return p == q ? 0.0F : 1.0F;
+    }
+  } distance;
+  tdoann::NNHeap<float> fresh(rows, 2), old(rows, 2);
+  // Pivots on either side of each window propose tied and repeated pairs.
+  for (uint32_t row :
+       {0U, width - 1, width, 2 * width - 1, 2 * width, rows - 1}) {
+    const auto slot = std::size_t{2} * row;
+    fresh.idx[slot] = row;
+    fresh.idx[slot + 1] = 1;
+    old.idx[slot] = 1;
+    old.idx[slot + 1] = 2;
+  }
+  tdoann::NNDProgress progress(std::make_unique<tdoann::NullProgress>());
+  auto compare = [&](auto &whole, auto &windowed) {
+    tdoann::NNDHeap<float> reference(rows, 3);
+    auto actual = reference;
+    for (int round = 0; round < 2; ++round) {
+      std::size_t expected = 0;
+      for (std::size_t begin = 0; begin < rows; begin += Join::window_size) {
+        whole.execute(reference, fresh, old, fresh.n_nbrs, begin,
+                      std::min<std::size_t>(rows, begin + Join::window_size));
+        expected += whole.apply(reference);
+      }
+      const auto count =
+          windowed.execute(actual, fresh, old, progress, 4, executor);
+      assert(count == expected);
+      assert(actual.idx == reference.idx && actual.dist == reference.dist &&
+             actual.flags == reference.flags);
+    }
+  };
+  tdoann::LowMemParallelLocalJoin<float, uint32_t> low(distance),
+      low_ref(distance);
+  compare(low_ref, low);
+  tdoann::NNDHeap<float> empty(rows, 3);
+  tdoann::CacheParallelLocalJoin<float, uint32_t> cached(empty, distance),
+      cached_ref(empty, distance);
+  compare(cached_ref, cached);
+}
 } // namespace
 
 int main() {
@@ -48,6 +97,7 @@ int main() {
   assert(rejected);
 
   const TestExecutor executor;
+  check_join_windows(executor);
   rnndescent::RowUpdateQueues<float, uint32_t> queues;
   using Edge = tdoann::ParallelLocalJoin<float, uint32_t>::Update;
   std::array<std::vector<Edge>, n_points> edges;
