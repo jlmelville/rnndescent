@@ -214,9 +214,9 @@ iris_query_random_nbrs <- random_knn_query(iris_query,
   reference = iris_ref,
   k = 4, metric = "euclidean", verbose = TRUE
 )
-#> 20:41:38 Using alt metric 'sqeuclidean' for 'euclidean'
-#> 20:41:38 Generating random k-nearest neighbor graph from reference with k = 4
-#> 20:41:38 Finished
+#> 20:54:52 Using alt metric 'sqeuclidean' for 'euclidean'
+#> 20:54:52 Generating random k-nearest neighbor graph from reference with k = 4
+#> 20:54:52 Finished
 
 # Manhattan (l1) distance
 iris_query_random_nbrs <- random_knn_query(iris_query,
