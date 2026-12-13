@@ -325,9 +325,12 @@ test_that("threaded Euclidean descent agrees with direct scores for each returne
   dqrng::dqset.seed(24L)
   graph <- rnnd_knn(x, k = 13L, init = "rand", n_iters = 2L, n_threads = 2L)
 
-  # The graph can vary with scheduling. A one-bit score change can break a tie.
-  direct <- knn_distances(x, graph$idx, metric = "sqeuclidean")
-  expect_identical(graph$dist, sqrt(direct$dist))
+  # Scheduling can change the graph, and batched float sums can round
+  # differently from scalar sums. Check every returned edge in Euclidean units.
+  distances <- as.matrix(stats::dist(x))
+  expected <- distances[cbind(c(row(graph$idx)), c(graph$idx))]
+  expect_lt(max(abs(graph$dist - expected)), 2e-6)
+  expect_true(all(graph$dist[expected == 0] == 0))
 })
 
 # Queries -----------------------------------------------------------------
