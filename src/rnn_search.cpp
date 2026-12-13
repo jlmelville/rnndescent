@@ -399,8 +399,7 @@ auto prepared_seed_distances(const List &seeds, SEXP convert_seed_distances)
 template <typename Forest, typename Distance>
 auto prepared_query_seeds(const Forest &forest, const Distance &distance,
                           uint32_t k, std::size_t n_threads, bool verbose,
-                          SEXP convert_seed_distances,
-                          std::size_t queries_per_worker = 1)
+                          SEXP convert_seed_distances)
     -> std::pair<IntegerMatrix, NumericMatrix> {
   constexpr bool sparse =
       std::is_same_v<Forest, rnndescent::PreparedSparseIndex::Forest>;
@@ -409,14 +408,9 @@ auto prepared_query_seeds(const Forest &forest, const Distance &distance,
   RParallelExecutor executor;
   RPProgress progress(verbose);
   auto search = [&](const auto &trees) {
-    if constexpr (!sparse) {
-      return tdoann::search_forest(trees, distance, k, rng_provider, true,
-                                   n_threads, progress, executor,
-                                   queries_per_worker);
-    } else {
-      return tdoann::search_forest(trees, distance, k, rng_provider, true,
-                                   n_threads, progress, executor);
-    }
+    return tdoann::search_forest(trees, distance, k, rng_provider, true,
+                                 n_threads, progress, executor,
+                                 tdoann::grouped_queries_per_worker);
   };
   auto seed_heap = [&] {
     if constexpr (sparse) {
@@ -445,11 +439,8 @@ List rnn_query_prepared(SEXP handle, const NumericMatrix &query, uint32_t k,
   const Rcpp::RNGScope scope;
   rnndescent::PreparedIndexQuery distance(index, query);
   const bool dense_cosine = index.metric == "cosine";
-  const auto queries_per_worker =
-      dense_cosine ? tdoann::grouped_queries_per_worker : 1U;
-  const auto [indices, distances] =
-      prepared_query_seeds(index.forest, distance, k, n_threads, verbose,
-                           convert_seed_distances, queries_per_worker);
+  const auto [indices, distances] = prepared_query_seeds(
+      index.forest, distance, k, n_threads, verbose, convert_seed_distances);
   return dense_query_impl(
       distance, index.graph, indices, distances, index.metric, index.ndim,
       epsilon, max_search_fraction, n_threads, verbose,
@@ -507,8 +498,7 @@ List rnn_query_prepared_logical(SEXP handle, const LogicalMatrix &query,
   const Rcpp::RNGScope scope;
   rnndescent::PreparedLogicalQuery distance(index, query);
   const auto [indices, distances] = prepared_query_seeds(
-      index.forest, distance, k, n_threads, verbose, convert_seed_distances,
-      tdoann::grouped_queries_per_worker);
+      index.forest, distance, k, n_threads, verbose, convert_seed_distances);
   return nn_query_impl(distance, index.graph, indices, distances, epsilon,
                        max_search_fraction, n_threads, verbose, nullptr,
                        nullptr, binary_query_fill(index.calculate));

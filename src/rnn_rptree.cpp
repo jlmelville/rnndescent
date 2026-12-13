@@ -797,16 +797,16 @@ template <typename Out, typename Idx>
 List rnn_rp_forest_search_implicit(
     const tdoann::BaseDistance<Out, Idx> &distance, const List &search_forest,
     std::size_t n_reference, uint32_t n_nbrs, bool cache, std::size_t n_threads,
-    bool verbose, std::size_t queries_per_worker = 1) {
+    bool verbose) {
   auto search_forest_cpp =
       r_to_search_forest_implicit<Idx>(search_forest, n_reference);
 
   rnndescent::ParallelIntRNGAdapter<Idx, rnndescent::DQIntSampler> rng_provider;
   RParallelExecutor executor;
   RPProgress progress(verbose);
-  auto nn_heap = tdoann::search_forest(search_forest_cpp, distance, n_nbrs,
-                                       rng_provider, cache, n_threads, progress,
-                                       executor, queries_per_worker);
+  auto nn_heap = tdoann::search_forest(
+      search_forest_cpp, distance, n_nbrs, rng_provider, cache, n_threads,
+      progress, executor, tdoann::grouped_queries_per_worker);
   return heap_to_r(nn_heap);
 }
 
@@ -839,9 +839,9 @@ List rp_forest_search(const Matrix &query, const Matrix &reference,
     rnndescent::ParallelIntRNGAdapter<Idx, rnndescent::DQIntSampler>
         rng_provider;
     RPProgress progress(verbose);
-    auto nn_heap = tdoann::search_forest(search_forest_cpp, *distance_ptr,
-                                         n_nbrs, rng_provider, cache, n_threads,
-                                         progress, executor);
+    auto nn_heap = tdoann::search_forest(
+        search_forest_cpp, *distance_ptr, n_nbrs, rng_provider, cache,
+        n_threads, progress, executor, tdoann::grouped_queries_per_worker);
     auto result = heap_to_r(nn_heap);
     // Explicit logical trees use numeric vectors for their margins. The
     // graph still needs a packed calculator for binary metrics.
@@ -860,12 +860,9 @@ List rp_forest_search(const Matrix &query, const Matrix &reference,
         return create_query_distance(reference, query, metric);
       }
     }();
-    const bool packed =
-        std::is_same_v<Matrix, LogicalMatrix> &&
-        find_packed_distance_func<RNN_DEFAULT_DIST, RNN_DEFAULT_IDX>(metric);
-    auto result = rnn_rp_forest_search_implicit(
-        *distance_ptr, search_forest, reference.ncol(), n_nbrs, cache,
-        n_threads, verbose, packed ? tdoann::grouped_queries_per_worker : 1U);
+    auto result = rnn_rp_forest_search_implicit(*distance_ptr, search_forest,
+                                                reference.ncol(), n_nbrs, cache,
+                                                n_threads, verbose);
     if (prepared_query != R_NilValue) {
       prepared_query_slot(prepared_query) = std::move(distance_ptr);
     }
@@ -924,9 +921,9 @@ List rnn_sparse_rp_forest_search(
     rnndescent::ParallelIntRNGAdapter<Idx, rnndescent::DQIntSampler>
         rng_provider;
     RPProgress progress(verbose);
-    auto nn_heap = tdoann::search_forest(search_forest_cpp, *distance_ptr,
-                                         n_nbrs, rng_provider, cache, n_threads,
-                                         progress, executor);
+    auto nn_heap = tdoann::search_forest(
+        search_forest_cpp, *distance_ptr, n_nbrs, rng_provider, cache,
+        n_threads, progress, executor, tdoann::grouped_queries_per_worker);
     auto result = heap_to_r(nn_heap);
     if (prepared_query != R_NilValue) {
       prepared_query_slot(prepared_query) = std::move(distance_ptr);

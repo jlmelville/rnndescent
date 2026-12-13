@@ -1525,3 +1525,38 @@ test_that("sparse explicit margin", {
   )
   expect_equal(sacknn, secknn, tolerance = 1e-4)
 })
+
+test_that("tree search keeps one random stream per query across split ties", {
+  # All queries hit the root margin. The last parallel batch is incomplete.
+  reference <- rbind(c(-1, -1), c(1, 1))
+  query <- matrix(0, 131L, 2L)
+  search <- function(threads) {
+    set.seed(71)
+    dqrng::dqset.seed(72L)
+    result <- rpf_knn_query(
+      query,
+      reference,
+      forest,
+      k = 1,
+      n_threads = threads
+    )
+    list(result, .Random.seed, dqrng::dqrng_get_state())
+  }
+  for (sparse in c(FALSE, TRUE)) {
+    if (sparse) {
+      reference <- Matrix::drop0(reference)
+      query <- Matrix::drop0(query)
+    }
+    for (margin in c("explicit", "implicit")) {
+      forest <- rpf_build(
+        reference,
+        n_trees = 1,
+        leaf_size = 1,
+        margin = margin
+      )
+      expected <- search(1L)
+      expect_setequal(as.vector(expected[[1L]]$idx), 1:2)
+      expect_identical(search(4L), expected)
+    }
+  }
+})
