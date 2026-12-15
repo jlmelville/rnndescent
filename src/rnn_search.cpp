@@ -242,7 +242,10 @@ auto query_product_four(const float *x, const float *data,
     const float yn = y_norm[lane];
     const float dot = product[lane];
     if constexpr (Metric == QueryProductMetric::cosine) {
-      result[lane] = tdoann::finish_cosine(dot, x_norm, yn);
+      result[lane] = tdoann::retry_cosine_in_double(x_norm, yn)
+                         ? static_cast<float>(tdoann::cosine<double>(
+                               x, x + dimension, ys[lane]))
+                         : tdoann::finish_cosine(dot, x_norm, yn);
     } else if constexpr (Metric == QueryProductMetric::alternative_cosine) {
       result[lane] = tdoann::finish_alternative_cosine(dot, x_norm, yn);
     } else if constexpr (Metric == QueryProductMetric::correlation) {

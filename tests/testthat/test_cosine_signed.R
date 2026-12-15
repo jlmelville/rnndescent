@@ -187,6 +187,41 @@ test_that("cosine distances and neighbors survive positive rescaling", {
   }
 })
 
+test_that("cosine retains directions outside the normal range of float squared norms", {
+  # Coordinates remain representable. Their squared norms round to zero,
+  # become subnormal, or overflow in single precision.
+  x <- rbind(c(2, 1), c(-1, -2), c(0, 0))
+  y <- matrix(c(1, 2), nrow = 1)
+  ids <- matrix(1:3, nrow = 1)
+  expected <- matrix(c(0.2, 2, 1), nrow = 1)
+  for (scale in c(2^-80, 2^-75, 2^80)) {
+    for (convert in list(identity, cosine_sparse)) {
+      result <- knn_distances(
+        convert(x * scale),
+        ids,
+        metric = "cosine",
+        query = convert(y * scale)
+      )
+      expect_equal_abs(result$dist, expected, tolerance = 1e-6)
+    }
+  }
+})
+
+test_that("cosine traversal retains the direction of a tiny query", {
+  # Start at the first vertex so the other four are scored together.
+  x <- rbind(c(0, 1), c(-1, 0), c(-1, 2), c(0, -1), c(2, 1))
+  result <- graph_knn_query(
+    query = matrix(c(2^-80, 0), nrow = 1),
+    reference = x,
+    reference_graph = brute_force_knn(x, k = 5, metric = "cosine"),
+    k = 1,
+    metric = "cosine",
+    init = matrix(1L)
+  )
+  expect_equal(result$idx, matrix(5L))
+  expect_equal_abs(result$dist, matrix(1 - 2 / sqrt(5)), tolerance = 1e-6)
+})
+
 test_that("cosine initial graphs and search preparation use public distances", {
   data <- rbind(c(1, 0), c(-1, 0), c(-0.5, sqrt(3) / 2), c(0.5, sqrt(3) / 2))
   expected <- cosine_oracle(data)

@@ -36,6 +36,7 @@
 #include <memory>
 #include <numeric>
 #include <tuple>
+#include <type_traits>
 #include <unordered_set>
 #include <utility>
 #include <vector>
@@ -535,8 +536,7 @@ template <typename Out, typename DataIt, bool BranchlessMerge = false>
 Out sparse_cosine(typename std::vector<std::size_t>::const_iterator ind1_start,
                   std::size_t ind1_size, DataIt data1_start,
                   typename std::vector<std::size_t>::const_iterator ind2_start,
-                  std::size_t ind2_size, DataIt data2_start,
-                  std::size_t /* ndim */) {
+                  std::size_t ind2_size, DataIt data2_start, std::size_t ndim) {
   if (same_sparse_row(ind1_start, ind1_size, data1_start, ind2_start, ind2_size,
                       data2_start)) {
     return 0;
@@ -600,6 +600,13 @@ Out sparse_cosine(typename std::vector<std::size_t>::const_iterator ind1_start,
     ++i2;
   }
 
+  if constexpr (std::is_same_v<Out, float>) {
+    if (retry_cosine_in_double(norm1, norm2)) {
+      return static_cast<float>(sparse_cosine<double, DataIt, BranchlessMerge>(
+          ind1_start, ind1_size, data1_start, ind2_start, ind2_size,
+          data2_start, ndim));
+    }
+  }
   return finish_cosine(dot_product, norm1, norm2);
 }
 

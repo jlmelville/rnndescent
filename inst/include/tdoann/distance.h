@@ -190,6 +190,12 @@ Out correlation(const It xbegin, const It xend, const It ybegin) {
   return finish_correlation(res, normx, normy);
 }
 
+// A float sum of squares can be zero, subnormal or infinite for finite
+// nonzero coordinates. Re-evaluate only those pairs on the original features.
+inline bool retry_cosine_in_double(float norm_x, float norm_y) {
+  return !std::isnormal(norm_x) || !std::isnormal(norm_y);
+}
+
 template <typename Out, typename It>
 Out cosine(const It xbegin, const It xend, const It ybegin) {
   if (same_finite_row(xbegin, xend, ybegin)) {
@@ -207,6 +213,11 @@ Out cosine(const It xbegin, const It xend, const It ybegin) {
     norm_y += y * y;
   }
 
+  if constexpr (std::is_same_v<Out, float>) {
+    if (retry_cosine_in_double(norm_x, norm_y)) {
+      return static_cast<float>(cosine<double>(xbegin, xend, ybegin));
+    }
+  }
   return finish_cosine(result, norm_x, norm_y);
 }
 
