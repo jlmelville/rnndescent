@@ -196,18 +196,18 @@ iris_nn <- random_knn(iris, k = 4, metric = "manhattan", n_threads = 1)
 
 # Use verbose flag to see information about progress
 iris_nn <- random_knn(iris, k = 4, metric = "euclidean", verbose = TRUE)
-#> 22:45:05 Using alt metric 'sqeuclidean' for 'euclidean'
-#> 22:45:05 Generating random k-nearest neighbor graph with k = 4
-#> 22:45:05 Finished
+#> 07:28:31 Using alt metric 'sqeuclidean' for 'euclidean'
+#> 07:28:31 Generating random k-nearest neighbor graph with k = 4
+#> 07:28:31 Finished
 
 # These results can be improved by nearest neighbors descent. You don't need
 # to specify k here because this is worked out from the initial input
 iris_nn <- nnd_knn(
   iris, init = iris_nn, metric = "euclidean", verbose = TRUE
 )
-#> 22:45:05 Using alt metric 'sqeuclidean' for 'euclidean'
-#> 22:45:05 Initializing from user-supplied graph
-#> 22:45:05 Applying metric correction to initial distances from 'euclidean' to 'sqeuclidean'
-#> 22:45:05 Running nearest neighbor descent for 7 iterations
-#> 22:45:05 Finished
+#> 07:28:31 Using alt metric 'sqeuclidean' for 'euclidean'
+#> 07:28:31 Initializing from user-supplied graph
+#> 07:28:31 Applying metric correction to initial distances from 'euclidean' to 'sqeuclidean'
+#> 07:28:31 Running nearest neighbor descent for 7 iterations
+#> 07:28:31 Finished
 ```

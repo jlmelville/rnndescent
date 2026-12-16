@@ -2,6 +2,10 @@
 
 ## rnndescent (development version)
 
+- Cosine distances now preserve the direction of very small and very
+  large vectors when their coordinates fit in single precision but their
+  squared lengths underflow or overflow. This fixes incorrect neighbors
+  and missing distances for both dense and sparse data.
 - Parallel
   [`rnnd_query()`](https://jlmelville.github.io/rnndescent/reference/rnnd_query.md)
   and

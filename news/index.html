@@ -57,7 +57,8 @@
 
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="development version" id="rnndescent-development-version">rnndescent (development version)<a class="anchor" aria-label="anchor" href="#rnndescent-development-version"></a></h2>
-<ul><li>Parallel <code><a href="../reference/rnnd_query.html">rnnd_query()</a></code> and <code><a href="../reference/rpf_knn_query.html">rpf_knn_query()</a></code> calls can search batches of queries faster by grouping tree searches across workers.</li>
+<ul><li>Cosine distances now preserve the direction of very small and very large vectors when their coordinates fit in single precision but their squared lengths underflow or overflow. This fixes incorrect neighbors and missing distances for both dense and sparse data.</li>
+<li>Parallel <code><a href="../reference/rnnd_query.html">rnnd_query()</a></code> and <code><a href="../reference/rpf_knn_query.html">rpf_knn_query()</a></code> calls can search batches of queries faster by grouping tree searches across workers.</li>
 <li>Parallel graph builds with dense data and the correlation or Hellinger metric can run faster, particularly with random initialization. The order of candidate updates can change, so rebuilding with the same seed may return different approximate neighbors.</li>
 <li>Newly built explicit random projection trees for <code>metric = "dot"</code> now use angular splits with either setting of <code>use_alt_metric</code>. This can change approximate neighbors even with the same seed. Saved trees retain their original splits.</li>
 <li>Graph queries and index preparation now reject malformed sparse graphs and invalid search trees before traversal. <code><a href="../reference/merge_knn.html">merge_knn()</a></code> rejects a first graph with no neighbor columns.</li>
