@@ -19,6 +19,9 @@
 
 // NOLINTBEGIN(cppcoreguidelines-avoid-magic-numbers,modernize-use-trailing-return-type,readability-magic-numbers)
 
+#include <cstddef>
+#include <string>
+
 #include <Rcpp.h>
 
 #include "tdoann/distancebase.h"

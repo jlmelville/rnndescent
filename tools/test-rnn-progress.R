@@ -52,7 +52,12 @@ void check_progress_increments() {
 })",
   # The probe directs the progress bar to a string stream.
   includes = paste(
+    "#include <algorithm>",
+    "#include <cmath>",
+    "#include <cstdint>",
+    "#include <limits>",
     "#include <sstream>",
+    "#include <string>",
     paste0('#include "', normalizePath("src/rnn_progress.h"), '"'),
     "void ts(const std::string &) {}",
     sep = "\n"

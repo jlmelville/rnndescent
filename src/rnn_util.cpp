@@ -20,6 +20,9 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <cstddef>
+#include <ostream>
+#include <string>
 #include <thread>
 
 #include <Rcpp.h>

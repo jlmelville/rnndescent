@@ -19,6 +19,9 @@
 
 // NOLINTBEGIN(modernize-use-trailing-return-type)
 
+#include <cstddef>
+#include <utility>
+
 #include <Rcpp.h>
 
 #include "rnn_distance.h"

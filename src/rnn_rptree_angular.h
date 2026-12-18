@@ -8,9 +8,17 @@
 #ifndef RNN_RPTREE_ANGULAR_H
 #define RNN_RPTREE_ANGULAR_H
 
+#include <algorithm>
+#include <array>
+#include <cstddef>
 #include <cstdint>
+#include <functional>
+#include <iterator>
 #include <limits>
+#include <numeric>
 #include <tuple>
+#include <utility>
+#include <vector>
 
 #include "rnn_distance_batch.h"
 #include "rnn_rptree_packed.h"

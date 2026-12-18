@@ -35,6 +35,7 @@
 #include "progressbase.h"
 #include <array>
 #include <cstddef>
+#include <queue>
 #include <stdexcept>
 #include <type_traits>
 #include <vector>

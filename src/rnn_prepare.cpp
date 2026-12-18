@@ -30,9 +30,15 @@
 #include "rnn_parallel.h"
 #include "rnn_progress.h"
 
+#include <algorithm>
 #include <atomic>
 #include <chrono>
+#include <cstddef>
+#include <cstdint>
 #include <future>
+#include <optional>
+#include <string>
+#include <vector>
 
 using Rcpp::IntegerVector;
 using Rcpp::List;

@@ -20,6 +20,7 @@
 #ifndef RNNDESCENT_RANDOM_H
 #define RNNDESCENT_RANDOM_H
 
+#include <cstdint>
 #include <limits>
 #include <memory>
 #include <vector>

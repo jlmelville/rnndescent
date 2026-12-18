@@ -3,6 +3,7 @@
 #include "tdoann/nngraph.h"
 
 #include <cassert>
+#include <cstdint>
 #include <iostream>
 #include <stdexcept>
 #include <string>

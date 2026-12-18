@@ -20,6 +20,8 @@
 #ifndef RNN_HEAPTOR_H
 #define RNN_HEAPTOR_H
 
+#include <cstddef>
+
 #include <Rcpp.h>
 
 #include "tdoann/heap.h"

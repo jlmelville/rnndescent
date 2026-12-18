@@ -16,6 +16,8 @@
 #ifndef DQSAMPLE_H
 #define DQSAMPLE_H
 
+#include <algorithm>
+#include <memory>
 #include <numeric>
 #include <utility>
 #include <vector>

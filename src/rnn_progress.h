@@ -20,6 +20,14 @@
 #ifndef RNN_PROGRESS_H
 #define RNN_PROGRESS_H
 
+#include <algorithm>
+#include <cmath>
+#include <cstddef>
+#include <cstdint>
+#include <sstream>
+#include <string>
+#include <utility>
+
 #include <Rcpp.h>
 
 #include "tdoann/heap.h"

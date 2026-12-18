@@ -22,8 +22,11 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <cstdint>
 #include <limits>
 #include <ostream>
+#include <string>
+#include <vector>
 
 #include <Rcpp.h>
 

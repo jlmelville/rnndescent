@@ -21,6 +21,9 @@
 #define RNN_INIT_H
 
 #include <algorithm>
+#include <cstddef>
+#include <cstdint>
+#include <string>
 
 #include <Rcpp.h>
 

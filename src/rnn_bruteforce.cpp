@@ -19,6 +19,10 @@
 
 // NOLINTBEGIN(modernize-use-trailing-return-type)
 
+#include <cstddef>
+#include <cstdint>
+#include <string>
+
 #include <Rcpp.h>
 
 #include "tdoann/bruteforce.h"

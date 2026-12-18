@@ -20,6 +20,10 @@
 // NOLINTBEGIN(modernize-use-trailing-return-type)
 
 #include <algorithm>
+#include <cstddef>
+#include <cstdint>
+#include <memory>
+#include <string>
 
 #include <Rcpp.h>
 

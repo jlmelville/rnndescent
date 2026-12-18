@@ -19,6 +19,9 @@
 
 // NOLINTBEGIN(modernize-use-trailing-return-type)
 
+#include <cstddef>
+#include <vector>
+
 #include <Rcpp.h>
 
 #include "rnn_util.h"

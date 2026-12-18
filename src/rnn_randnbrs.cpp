@@ -19,7 +19,10 @@
 
 // NOLINTBEGIN(modernize-use-trailing-return-type)
 
+#include <cstddef>
+#include <cstdint>
 #include <optional>
+#include <string>
 
 #include <Rcpp.h>
 
