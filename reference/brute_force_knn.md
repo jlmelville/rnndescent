@@ -192,7 +192,7 @@ iris_nn <- brute_force_knn(iris, k = 4, metric = "manhattan", n_threads = 1)
 
 # Use verbose flag to see information about progress
 iris_nn <- brute_force_knn(iris, k = 4, metric = "euclidean", verbose = TRUE)
-#> 03:34:03 Using alt metric 'sqeuclidean' for 'euclidean'
-#> 03:34:03 Calculating brute force k-nearest neighbors with k = 4
-#> 03:34:03 Finished
+#> 03:41:01 Using alt metric 'sqeuclidean' for 'euclidean'
+#> 03:41:01 Calculating brute force k-nearest neighbors with k = 4
+#> 03:41:01 Finished
 ```
