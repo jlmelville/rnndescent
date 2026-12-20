@@ -8,7 +8,11 @@ test_that("serial Euclidean refinement preserves neighbors and random draws", {
     set.seed(812)
     dqrng::dqset.seed(812)
     graph <- rnnd_knn(
-      data, k = 15, obs = obs, n_trees = trees, leaf_size = 9
+      data,
+      k = 15,
+      obs = obs,
+      n_trees = trees,
+      leaf_size = 9
     )
     list(graph, .Random.seed, dqrng::dqrunif(4))
   }
