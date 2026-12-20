@@ -87,6 +87,22 @@ create_serial_local_join(const tdoann::NNDHeap<Out, Idx> &nn_heap,
                                                                   distance);
 }
 
+template <typename Out, typename Idx>
+class CoveredSerialJoin final : public tdoann::LowMemSerialLocalJoin<Out, Idx> {
+  using Base = tdoann::LowMemSerialLocalJoin<Out, Idx>;
+  const rnndescent::LeafCoverage &coverage;
+
+public:
+  CoveredSerialJoin(const tdoann::BaseDistance<Out, Idx> &distance,
+                    const rnndescent::LeafCoverage &coverage)
+      : Base(distance), coverage(coverage) {}
+
+  auto update(tdoann::NNDHeap<Out, Idx> &graph, Idx p, Idx q)
+      -> std::size_t override {
+    return coverage.compared(p, q) ? 0 : Base::update(graph, p, q);
+  }
+};
+
 // Candidate population and proposal routing do not depend on whether the
 // scorer can evaluate four targets at once. Packed rows use smaller windows.
 enum class GraphRouting { standard, routed, packed };
@@ -98,7 +114,8 @@ List refine_from_heap(
     uint32_t n_iters, double delta, bool low_memory, bool weight_by_degree,
     std::size_t n_threads, bool verbose, const std::string &progress_type,
     GraphRouting routing_mode,
-    const rnndescent::DenseDistanceFour<Out, Idx> &kernel = {}) {
+    const rnndescent::DenseDistanceFour<Out, Idx> &kernel = {},
+    const rnndescent::LeafCoverage *coverage = nullptr) {
   // fill any space in the heap with random neighbors
   fill_random(nnd_heap, distance, n_threads, verbose);
 
@@ -135,7 +152,13 @@ List refine_from_heap(
         rnndescent::DirectJoin<Out, Idx, decltype(score)> join(score, window);
         build(join);
       };
-      if (kernel.evaluate) {
+      if (kernel.evaluate && coverage) {
+        direct([&](Idx p, auto visit, auto emit) {
+          rnndescent::score_candidates(
+              kernel, distance, p, visit,
+              [&](Idx q) { return coverage->compared(p, q); }, emit);
+        });
+      } else if (kernel.evaluate) {
         direct([&](Idx p, auto visit, auto emit) {
           rnndescent::score_candidates(
               kernel, distance, p, visit, [](Idx) { return false; }, emit);
@@ -160,7 +183,10 @@ List refine_from_heap(
     }
   } else {
     std::unique_ptr<tdoann::SerialLocalJoin<Out, Idx>> local_join_ptr;
-    if (low_memory && kernel.evaluate) {
+    if (coverage) {
+      local_join_ptr =
+          std::make_unique<CoveredSerialJoin<Out, Idx>>(distance, *coverage);
+    } else if (low_memory && kernel.evaluate) {
       local_join_ptr =
           std::make_unique<rnndescent::DenseLowMemSerialLocalJoin<Out, Idx>>(
               kernel, distance);
@@ -177,18 +203,21 @@ List refine_from_heap(
 }
 
 template <typename Out, typename Idx>
-List nn_descent_impl(
-    const tdoann::BaseDistance<Out, Idx> &distance, const IntegerMatrix &nn_idx,
-    const NumericMatrix &nn_dist, std::size_t max_candidates, uint32_t n_iters,
-    double delta, bool low_memory, bool weight_by_degree, std::size_t n_threads,
-    bool verbose, const std::string &progress_type, GraphRouting routing_mode,
-    const rnndescent::DenseDistanceFour<Out, Idx> &kernel = {}) {
+List nn_descent_impl(const tdoann::BaseDistance<Out, Idx> &distance,
+                     const IntegerMatrix &nn_idx, const NumericMatrix &nn_dist,
+                     std::size_t max_candidates, uint32_t n_iters, double delta,
+                     bool low_memory, bool weight_by_degree,
+                     std::size_t n_threads, bool verbose,
+                     const std::string &progress_type,
+                     GraphRouting routing_mode,
+                     const rnndescent::DenseDistanceFour<Out, Idx> &kernel = {},
+                     const rnndescent::LeafCoverage *coverage = nullptr) {
   auto nnd_heap =
       r_to_knn_heap<tdoann::NNDHeap<Out, Idx>>(nn_idx, nn_dist, n_threads);
 
   return refine_from_heap(distance, nnd_heap, max_candidates, n_iters, delta,
                           low_memory, weight_by_degree, n_threads, verbose,
-                          progress_type, routing_mode, kernel);
+                          progress_type, routing_mode, kernel, coverage);
 }
 
 namespace {
@@ -228,7 +257,8 @@ auto batch_kernel(const std::string &metric, const float *data,
 List refine_dense_tree(const DenseDistance &distance, std::size_t ndim,
                        const List &seed, const std::string &metric,
                        const List &controls, std::size_t n_threads,
-                       bool verbose, const BatchDistance *cosine) {
+                       bool verbose, const BatchDistance *cosine,
+                       const rnndescent::LeafCoverage *coverage) {
   const IntegerMatrix idx = seed["idx"];
   const NumericMatrix dist = seed["dist"];
   const uint32_t n_iters = controls["n_iters"];
@@ -248,12 +278,12 @@ List refine_dense_tree(const DenseDistance &distance, std::size_t ndim,
   if (!cosine && n_threads > 0 && distance.get_nx() > 0) {
     kernel = batch_kernel(metric, &*distance.get_x(0), ndim);
   }
-  return nn_descent_impl(distance, idx, dist,
-                         Rcpp::as<std::size_t>(controls["max_candidates"]),
-                         n_iters, controls["delta"], controls["low_memory"],
-                         controls["weight_by_degree"], n_threads, verbose,
-                         Rcpp::as<std::string>(controls["progress_type"]),
-                         GraphRouting::routed, cosine ? *cosine : kernel);
+  return nn_descent_impl(
+      distance, idx, dist, Rcpp::as<std::size_t>(controls["max_candidates"]),
+      n_iters, controls["delta"], controls["low_memory"],
+      controls["weight_by_degree"], n_threads, verbose,
+      Rcpp::as<std::string>(controls["progress_type"]), GraphRouting::routed,
+      cosine ? *cosine : kernel, coverage);
 }
 
 // [[Rcpp::export]]

@@ -22,6 +22,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <numeric>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <type_traits>
@@ -473,9 +474,19 @@ List rnn_rp_tree_knn_explicit(const NumericMatrix &data, uint32_t nnbrs,
     }
     auto distance =
         create_self_distance_calculator(std::move(data_vec), ndim, metric);
+    const List controls(row_descent);
+    std::optional<rnndescent::LeafCoverage> coverage;
+    // The scalar and routed joins use the same squared distances as these
+    // leaves. The one-worker parallel join and cached joins have other paths.
+    if (metric == "sqeuclidean" && !ret_forest && n_threads != 1 &&
+        Rcpp::as<bool>(controls["low_memory"]) &&
+        Rcpp::as<uint32_t>(controls["n_iters"]) > 0) {
+      coverage = rnndescent::LeafCoverage::from_leaves(
+          leaves.first, leaves.second, distance.get_ny(), n_trees);
+    }
     auto seed = seed_graph(distance);
-    return refine_dense_tree(distance, ndim, seed, metric, List(row_descent),
-                             n_threads, verbose);
+    return refine_dense_tree(distance, ndim, seed, metric, controls, n_threads,
+                             verbose, nullptr, coverage ? &*coverage : nullptr);
   }
 
   // A standalone forest can release the features before allocating its R graph.

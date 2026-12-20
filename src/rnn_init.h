@@ -34,6 +34,7 @@
 #include "rnndescent/random.h"
 
 #include "rnn_distance_batch.h"
+#include "rnn_leaf_coverage.h"
 #include "rnn_parallel.h"
 #include "rnn_progress.h"
 #include "rnn_util.h"
@@ -46,7 +47,8 @@ Rcpp::List refine_dense_tree(
     std::size_t ndim, const Rcpp::List &seed, const std::string &metric,
     const Rcpp::List &controls, std::size_t n_threads, bool verbose,
     const rnndescent::DenseDistanceFour<RNN_DEFAULT_DIST, RNN_DEFAULT_IDX>
-        *cosine = nullptr);
+        *cosine = nullptr,
+    const rnndescent::LeafCoverage *coverage = nullptr);
 
 // Build the directed initial heap and optionally serialize the implicit forest.
 tdoann::NNHeap<RNN_DEFAULT_DIST, RNN_DEFAULT_IDX> implicit_leaf_heap(
