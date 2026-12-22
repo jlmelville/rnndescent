@@ -153,8 +153,15 @@ List diversify_impl(const tdoann::BaseDistance<Out, Idx> &distance,
   std::optional<tdoann::SparseNNGraph<Out, Idx>> diversified;
   if (n_threads == 0) {
     rnndescent::RRand rand;
-    diversified =
-        tdoann::remove_long_edges(graph, distance, rand, prune_probability);
+    RInterruptableProgress interrupt;
+    // A single reverse row can have many neighbors. Poll inside such rows
+    // without entering R for every candidate.
+    std::size_t steps = 0;
+    const auto stop = [&] {
+      return ++steps % 256 == 0 && interrupt.check_interrupt();
+    };
+    diversified = tdoann::remove_long_edges(graph, distance, rand,
+                                            prune_probability, stop);
   } else {
     RParallelExecutor executor;
     RPProgress progress(1, verbose);

@@ -12,6 +12,9 @@
 * `neighbor_overlap()` checks that `k` fits both graphs and returns `NaN`
   for graphs with no rows. `rnnd_build()` and `prepare_search_graph()`
   reject invalid pruning controls before drawing random numbers.
+* Serial graph searches, random filling of missing neighbors and graph
+  pruning now check for user interrupts during long calls, including when
+  `verbose = FALSE`.
 * `rnnd_knn()` and `rnnd_build()` can build Euclidean graphs faster on
   dense matrices with observations in rows. With the default tree
   initialization, refinement can skip pairs already compared in the

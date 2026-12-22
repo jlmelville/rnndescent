@@ -1,6 +1,8 @@
 // Raw-vector empty construction is latent behind guarded public R paths.
 #include "tdoann/bvset.h"
 #include "tdoann/nngraph.h"
+#include "tdoann/randnbrs.h"
+#include "tdoann/search.h"
 
 #include <cassert>
 #include <cstdint>
@@ -50,6 +52,48 @@ void visited_bounds() {
   assert(!tdoann::has_been_and_mark_visited(visited, 3));
 }
 
+void serial_interrupts() {
+  constexpr uint32_t rows = 301;
+  const tdoann::SerialExecutor executor;
+  struct Cancel : tdoann::ProgressBase {
+    bool check_interrupt() override { return true; }
+  } cancel;
+
+  // Use a counter as the random stream. Its key must still be the final row.
+  auto fill = [&](tdoann::ProgressBase &progress) {
+    uint32_t filled = 0;
+    tdoann::fill_random_rows(
+        rows, 0, progress, executor,
+        [&](std::size_t end) {
+          assert(end == rows && filled == 0);
+          return &filled;
+        },
+        [](uint32_t &next, uint32_t row) {
+          assert(next == row);
+          ++next;
+        });
+    return filled;
+  };
+  tdoann::NullProgress uninterrupted;
+  assert(fill(uninterrupted) == rows);
+  const auto partial = fill(cancel);
+  assert(partial > 0 && partial < rows);
+
+  // With no edges, each visited query replaces its count sentinel with zero.
+  struct Distance : tdoann::BaseDistance<float> {
+    std::size_t get_nx() const override { return 1; }
+    std::size_t get_ny() const override { return rows; }
+    float calculate(const uint32_t &, const uint32_t &) const override {
+      return 0;
+    }
+  } distance;
+  const tdoann::SparseAdjacency<> graph({0, 0}, {});
+  tdoann::NNHeap<float> heap(rows, 1);
+  std::vector<std::size_t> counts(rows, 1);
+  tdoann::nn_query(graph, heap, distance, 0, 0, counts, 0, cancel, executor);
+  assert(counts.front() == 0 && counts.back() == 1);
+}
+
 void controls() {
   const std::vector<uint32_t> idx{1, 0, 0, 1};
   const std::vector<float> dist{0.5f, 0, 0.5f, 0};
@@ -84,6 +128,7 @@ int main(int argc, char **argv) {
   }
   if (mode == "all" || mode == "controls") {
     visited_bounds();
+    serial_interrupts();
     controls();
   }
   std::cout << "nngraph construction: PASS (" << mode << ")\n";

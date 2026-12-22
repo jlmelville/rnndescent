@@ -33,6 +33,7 @@
 #include "nngraph.h"
 #include "parallel.h"
 #include "progressbase.h"
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <queue>
@@ -59,7 +60,7 @@ void nn_query(const SparseAdjacency<Idx> &search_graph,
                      calculate_four);
   };
   progress.set_n_iters(1);
-  ExecutionParams exec_params{100 * n_threads};
+  ExecutionParams exec_params{100 * std::max<std::size_t>(1, n_threads)};
   dispatch_work(worker, nn_heap.n_points, n_threads, exec_params, progress,
                 executor);
 }

@@ -93,7 +93,10 @@ auto degree_prune(const SparseNNGraph<Out, Idx> &graph, std::size_t max_degree,
   auto worker = [&](std::size_t begin, std::size_t end) {
     degree_prune_impl(graph, result, max_degree, begin, end);
   };
-  dispatch_work(worker, graph.n_points, n_threads, progress, executor);
+  ExecutionParams exec_params{n_threads == 0 ? diversification_rows_per_worker
+                                             : 0};
+  dispatch_work(worker, graph.n_points, n_threads, exec_params, progress,
+                executor);
   return result;
 }
 
@@ -205,14 +208,14 @@ void remove_long_edges_impl(const SparseNNGraph<Out, Idx> &graph,
   }
 }
 
-template <typename Out, typename Idx>
+template <typename Out, typename Idx, typename Stop = std::nullptr_t>
 auto remove_long_edges(const SparseNNGraph<Out, Idx> &graph,
                        const BaseDistance<Out, Idx> &distance,
-                       RandomGenerator &rand, double prune_probability)
-    -> SparseNNGraph<Out, Idx> {
+                       RandomGenerator &rand, double prune_probability,
+                       const Stop &stop = nullptr) -> SparseNNGraph<Out, Idx> {
   SparseNNGraph<Out, Idx> result(graph.row_ptr, graph.col_idx, graph.dist);
   remove_long_edges_impl(graph, distance, rand, prune_probability, result, 0,
-                         graph.n_points);
+                         graph.n_points, stop);
   return result;
 }
 

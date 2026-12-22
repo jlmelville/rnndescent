@@ -72,6 +72,12 @@ void fill_random_rows(Idx n_queries, std::size_t n_threads,
   const auto worker = [&](std::size_t begin, std::size_t end) {
     auto rng = make_rng(end);
     for (auto query = begin; query < end; ++query) {
+      // The end row selects the random stream. Poll within the serial range
+      // so an uninterrupted call keeps the same stream for every row.
+      if (n_threads == 0 && query != begin && query % 100 == 0 &&
+          progress.check_interrupt()) {
+        return;
+      }
       fill_row(*rng, static_cast<Idx>(query));
     }
   };
