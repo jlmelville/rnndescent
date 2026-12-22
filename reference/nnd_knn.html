@@ -54,7 +54,7 @@ to optimize an approximate nearest neighbor graph."></head><body>
   <main id="main" class="col-md-9"><div class="page-header">
 
       <h1>Find nearest neighbors using nearest neighbor descent</h1>
-      <small class="dont-index">Source: <a href="https://github.com/jlmelville/rnndescent/blob/master/R/rnndescent.R" class="external-link"><code>R/rnndescent.R</code></a></small>
+      <small class="dont-index">Source: <a href="https://github.com/jlmelville/rnndescent/blob/v0.3.0/R/rnndescent.R" class="external-link"><code>R/rnndescent.R</code></a></small>
       <div class="d-none name"><code>nnd_knn.Rd</code></div>
     </div>
 
@@ -104,8 +104,8 @@ are not allowed.</p></dd>
 
 
 <dt id="arg-k">k<a class="anchor" aria-label="anchor" href="#arg-k"></a></dt>
-<dd><p>Number of nearest neighbors to return. With a supplied graph,
-the default is the number of columns in its index matrix.</p></dd>
+<dd><p>Number of nearest neighbors to return. Optional if <code>init</code> is
+specified.</p></dd>
 
 
 <dt id="arg-metric">metric<a class="anchor" aria-label="anchor" href="#arg-metric"></a></dt>
@@ -167,10 +167,10 @@ a dense numeric vector of 0s and 1s):</p><ul><li><p><code>"dice"</code></p></li>
 graph to optimize. One of:</p><ul><li><p><code>"rand"</code> random initialization (the default).</p></li>
 <li><p><code>"tree"</code> use the random projection tree method of Dasgupta and Freund
 (2008).</p></li>
-<li><p>a matrix of neighbor indices or a list containing:</p><ul><li><p><code>idx</code> an <code>n</code> by <code>k</code> matrix containing the nearest neighbor indices.</p></li>
+<li><p>a pre-calculated neighbor graph. A list containing:</p><ul><li><p><code>idx</code> an <code>n</code> by <code>k</code> matrix containing the nearest neighbor indices.</p></li>
 <li><p><code>dist</code> (optional) an <code>n</code> by <code>k</code> matrix containing the nearest
 neighbor distances. If the input distances are omitted, they will be
-calculated for you.</p></li>
+calculated for you.'</p></li>
 </ul></li>
 </ul><p>If <code>k</code> and <code>init</code> are specified as arguments to this function, and the
 number of neighbors provided in <code>init</code> is not equal to <code>k</code> then:</p><ul><li><p>if <code>k</code> is smaller, only the <code>k</code> closest values in <code>init</code> are retained.</p></li>
@@ -200,9 +200,7 @@ By default, this will be chosen based on the number of observations in
 <dd><p>Maximum number of candidate neighbors to try for each
 item in each iteration. Use relative to <code>k</code> to emulate the "rho"
 sampling parameter in the nearest neighbor descent paper. By default, this
-is set to <code>k</code> or <code>60</code>, whichever is smaller. When <code>n_iters</code> is positive,
-<code>max_candidates</code> cannot exceed the number of observations. With
-<code>n_iters = 0</code>, no candidate heaps are allocated.</p></dd>
+is set to <code>k</code> or <code>60</code>, whichever is smaller.</p></dd>
 
 
 <dt id="arg-delta">delta<a class="anchor" aria-label="anchor" href="#arg-delta"></a></dt>
@@ -320,11 +318,11 @@ ACM.
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="co"># Use verbose flag to see information about progress</span></span></span>
 <span class="r-in"><span><span class="va">iris_nn</span> <span class="op">&lt;-</span> <span class="fu">nnd_knn</span><span class="op">(</span><span class="va">iris</span>, k <span class="op">=</span> <span class="fl">4</span>, metric <span class="op">=</span> <span class="st">"euclidean"</span>, verbose <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> 09:36:46 Using alt metric 'sqeuclidean' for 'euclidean'</span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> 09:36:46 Initializing neighbors using 'rand' method</span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> 09:36:46 Generating random k-nearest neighbor graph with k = 4</span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> 09:36:46 Running nearest neighbor descent for 7 iterations</span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> 09:36:46 Finished</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> 13:09:56 Using alt metric 'sqeuclidean' for 'euclidean'</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> 13:09:56 Initializing neighbors using 'rand' method</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> 13:09:56 Generating random k-nearest neighbor graph with k = 4</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> 13:09:56 Running nearest neighbor descent for 7 iterations</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> 13:09:56 Finished</span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="co"># Nearest neighbor descent uses random initialization, but you can pass any</span></span></span>
 <span class="r-in"><span><span class="co"># approximation using the init argument (as long as the metrics used to</span></span></span>
@@ -334,11 +332,11 @@ ACM.
 <span class="r-in"><span><span class="va">iris_nn</span> <span class="op">&lt;-</span> <span class="fu">nnd_knn</span><span class="op">(</span></span></span>
 <span class="r-in"><span>  <span class="va">iris</span>, init <span class="op">=</span> <span class="va">iris_nn</span>, metric <span class="op">=</span> <span class="st">"euclidean"</span>, verbose <span class="op">=</span> <span class="cn">TRUE</span></span></span>
 <span class="r-in"><span><span class="op">)</span></span></span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> 09:36:46 Using alt metric 'sqeuclidean' for 'euclidean'</span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> 09:36:46 Initializing from user-supplied graph</span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> 09:36:46 Applying metric correction to initial distances from 'euclidean' to 'sqeuclidean'</span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> 09:36:46 Running nearest neighbor descent for 7 iterations</span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> 09:36:46 Finished</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> 13:09:56 Using alt metric 'sqeuclidean' for 'euclidean'</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> 13:09:56 Initializing from user-supplied graph</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> 13:09:56 Applying metric correction to initial distances from 'euclidean' to 'sqeuclidean'</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> 13:09:56 Running nearest neighbor descent for 7 iterations</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> 13:09:56 Finished</span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="co"># Number of iterations controls how much optimization is attempted. A smaller</span></span></span>
 <span class="r-in"><span><span class="co"># value will run faster but give poorer results</span></span></span>

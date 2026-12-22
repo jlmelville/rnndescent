@@ -5,8 +5,8 @@ set of neighbors that’s better than random.
 
 By default,
 [`rnnd_build()`](https://jlmelville.github.io/rnndescent/reference/rnnd_build.md)
-chooses the number of initialization trees from the number of
-observations, n, using the following formula.
+chooses the number of initialization trees using the same formula as
+PyNNDescent, based on the number of observations, n:
 
 \text{trees} = \min\\\left(32,\\ 5 +
 \operatorname{round}\\\left(n^{1/4}\right)\right).

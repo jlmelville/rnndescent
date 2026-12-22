@@ -54,7 +54,7 @@ the reference data used to build that graph."></head><body>
   <main id="main" class="col-md-9"><div class="page-header">
 
       <h1>Query a search graph for nearest neighbors</h1>
-      <small class="dont-index">Source: <a href="https://github.com/jlmelville/rnndescent/blob/master/R/rnndescent.R" class="external-link"><code>R/rnndescent.R</code></a></small>
+      <small class="dont-index">Source: <a href="https://github.com/jlmelville/rnndescent/blob/v0.3.0/R/rnndescent.R" class="external-link"><code>R/rnndescent.R</code></a></small>
       <div class="d-none name"><code>graph_knn_query.Rd</code></div>
     </div>
 
@@ -199,23 +199,28 @@ observations under these circumstances.</p></li>
 
 
 <dt id="arg-epsilon">epsilon<a class="anchor" aria-label="anchor" href="#arg-epsilon"></a></dt>
-<dd><p>Controls how far to explore beyond the current neighbors
-during graph search (Iwasaki and Miyazaki, 2018). The search multiplies
-the distance to the farthest current neighbor by <code>1 + epsilon</code> on the
-internal distance scale. Default Euclidean search uses squared distances,
-so <code>epsilon = 0.1</code> (the default) allows an ordinary Euclidean distance
-about 4.88% larger (<code>sqrt(1.1) - 1</code>). With <code>use_alt_metric = FALSE</code> for
-the search or when building the index, the same value allows 10% more
-Euclidean distance. Larger values can improve accuracy at the cost of
-more distance calculations. Use <code>verbose = TRUE</code> to see the counts and
-<code>max_search_fraction</code> to limit the work.</p></dd>
+<dd><p>Controls trade-off between accuracy and search cost, as
+described by Iwasaki and Miyazaki (2018), by specifying a distance
+tolerance on whether to explore the neighbors of candidate points. The
+larger the value, the more neighbors will be searched. A value of 0.1
+allows query-candidate distances to be 10% larger than the current
+most-distant neighbor of the query point, 0.2 means 20%, and so on.
+Suggested values are between 0-0.5, although this value is highly dependent
+on the distribution of distances in the dataset (higher dimensional data
+should choose a smaller cutoff). Too large a value of <code>epsilon</code> will result
+in the query search approaching brute force comparison. Use this parameter
+in conjunction with <code>max_search_fraction</code> and <code><a href="prepare_search_graph.html">prepare_search_graph()</a></code> to
+prevent excessive run time. Default is 0.1. If you set <code>verbose = TRUE</code>,
+statistics of the number of distance calculations will be logged which
+can help you tune <code>epsilon</code>.</p></dd>
 
 
 <dt id="arg-max-search-fraction">max_search_fraction<a class="anchor" aria-label="anchor" href="#arg-max-search-fraction"></a></dt>
-<dd><p>Maximum fraction of reference observations to
-score per query during graph traversal. The default is 1. At 0, the
-search returns the starting neighbors. Finding those starting neighbors
-and filling any empty slots takes place before this budget applies.</p></dd>
+<dd><p>Maximum fraction of the reference data to search.
+This is a value between 0 (search none of the reference data) and 1 (search
+all of the data if necessary). This works in conjunction with <code>epsilon</code> and
+will terminate the search early if the specified fraction of the reference
+data has been searched. Default is 1.</p></dd>
 
 
 <dt id="arg-use-alt-metric">use_alt_metric<a class="anchor" aria-label="anchor" href="#arg-use-alt-metric"></a></dt>
@@ -291,11 +296,11 @@ search in high-dimensional data.
 <span class="r-in"><span><span class="va">iris_query_nn</span> <span class="op">&lt;-</span> <span class="fu">graph_knn_query</span><span class="op">(</span><span class="va">iris_query</span>, <span class="va">iris_ref</span>, <span class="va">iris_ref_graph</span>,</span></span>
 <span class="r-in"><span>  k <span class="op">=</span> <span class="fl">4</span>, metric <span class="op">=</span> <span class="st">"euclidean"</span>, verbose <span class="op">=</span> <span class="cn">TRUE</span></span></span>
 <span class="r-in"><span><span class="op">)</span></span></span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> 09:36:45 Using alt metric 'sqeuclidean' for 'euclidean'</span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> 09:36:45 Initializing from random neighbors</span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> 09:36:45 Generating random k-nearest neighbor graph from reference with k = 4</span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> 09:36:45 Searching nearest neighbor graph with epsilon = 0.1 and max_search_fraction = 1</span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> 09:36:45 Finished</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> 13:09:55 Using alt metric 'sqeuclidean' for 'euclidean'</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> 13:09:55 Initializing from random neighbors</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> 13:09:55 Generating random k-nearest neighbor graph from reference with k = 4</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> 13:09:55 Searching nearest neighbor graph with epsilon = 0.1 and max_search_fraction = 1</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> 13:09:55 Finished</span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="co"># A more complete example, converting the initial knn into a search graph</span></span></span>
 <span class="r-in"><span><span class="co"># and using a filtered random projection forest to initialize the search</span></span></span>

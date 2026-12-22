@@ -1,8 +1,10 @@
 # Overlap between the indices of two nearest neighbor graphs
 
-Calculates the mean fraction of neighbors shared by the two graphs. Use
-this to measure the accuracy of an approximate graph against exact
-neighbors or to compare two approximate graphs.
+Calculates the mean average number of neighbors in common between the
+two graphs. The per-item overlap can also be returned. This function can
+be useful as a measure of accuracy of approximation algorithms, if the
+exact nearest neighbors are known, or as a measure of diversity of two
+different approximate graphs.
 
 ## Usage
 
@@ -25,8 +27,8 @@ neighbor_overlap(idx1, idx2, k = NULL, ret_vec = FALSE)
 
 - k:
 
-  A positive integer no larger than the number of columns in either
-  index matrix. If `NULL`, use the smaller column count.
+  Number of neighbors to consider. If `NULL`, then the minimum of the
+  number of neighbors in `idx1` and `idx2` is used.
 
 - ret_vec:
 
@@ -34,9 +36,9 @@ neighbor_overlap(idx1, idx2, k = NULL, ret_vec = FALSE)
 
 ## Value
 
-The mean overlap between `idx1` and `idx2`. If `ret_vec = TRUE`, return
-a list with the mean (`mean`) and the per-row values (`overlaps`). For
-zero rows, the mean is `NaN` and the vector of overlaps is empty.
+The mean overlap between `idx1` and `idx2`. If `ret_vec = TRUE`, then a
+list containing the mean overlap and the overlap of each item in is
+returned with names `mean` and `overlaps`, respectively.
 
 ## Details
 
@@ -46,12 +48,7 @@ and should be of dimensions n by k, where n is the number of points and
 k is the number of neighbors. If you pass a neighbor graph directly, the
 index matrix will be extracted if present. If the two graphs have
 different numbers of neighbors, then the smaller number of neighbors is
-used by default.
-
-For each row, the overlap is the number of distinct neighbors shared in
-the first `k` columns divided by `k`. Zero marks a missing neighbor and
-never counts as a match. For example, a row with two distinct neighbors
-and two zeros has overlap 0.5 with itself at `k = 4`.
+used.
 
 ## Examples
 

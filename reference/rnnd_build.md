@@ -57,11 +57,13 @@ rnnd_build(
 
 - k:
 
-  Number of neighbors per observation in the training graph. Defaults
-  to 30. With a supplied graph, set `k = NULL` to use the number of
-  columns in its index matrix. Choose a width close to the number of
-  neighbors you expect to retrieve. Each query can request a different
-  `k`.
+  Number of nearest neighbors to build the index for. You can specify a
+  different number when running `rnnd_query`, but the index is
+  calibrated using this value so it's recommended to set `k` according
+  to the likely number of neighbors you will want to retrieve. Optional
+  if `init` is specified, in which case `k` can be inferred from the
+  `init` data. If you do both, then the specified version of `k` will
+  take precedence.
 
 - metric:
 
@@ -170,15 +172,34 @@ rnnd_build(
 
 - init:
 
-  How to initialize the training graph. The default, `"tree"`, finds
-  candidate neighbors with a random projection forest using `margin`.
-  Use `"rand"` for random neighbors, or supply an index matrix or a
-  graph list with an `idx` matrix and optional `dist` matrix. Each row
-  gives one observation's neighbors in increasing distance order.
-  Distances use the requested `metric`. Omit `dist` to calculate them
-  from `data`. If the graph is wider than `k`, only the first `k`
-  columns are used. If it is narrower, random neighbors fill the
-  remaining slots.
+  Name of the initialization strategy or initial `data` neighbor graph
+  to optimize. One of:
+
+  - `"rand"` random initialization (the default).
+
+  - `"tree"` use the random projection tree method of Dasgupta and
+    Freund (2008).
+
+  - a pre-calculated neighbor graph. A list containing:
+
+    - `idx` an `n` by `k` matrix containing the nearest neighbor
+      indices.
+
+    - `dist` (optional) an `n` by `k` matrix containing the nearest
+      neighbor distances. If the input distances are omitted, they will
+      be calculated for you.'
+
+  If `k` and `init` are specified as arguments to this function, and the
+  number of neighbors provided in `init` is not equal to `k` then:
+
+  - if `k` is smaller, only the `k` closest values in `init` are
+    retained.
+
+  - if `k` is larger, then random neighbors will be chosen to fill
+    `init` to the size of `k`. Note that there is no checking if any of
+    the random neighbors are duplicates of what is already in `init` so
+    effectively fewer than `k` neighbors may be chosen for some
+    observations under these circumstances.
 
 - n_trees:
 
@@ -189,8 +210,11 @@ rnnd_build(
 
 - leaf_size:
 
-  Target maximum number of observations in a tree leaf. Defaults to the
-  larger of 10 and `k`. Only used if `init = "tree"`.
+  The maximum number of items that can appear in a leaf. This value
+  should be chosen to match the expected number of neighbors you will
+  want to retrieve when running queries (e.g. if you want find 50
+  nearest neighbors set `leaf_size = 50`) and should not be set to a
+  value smaller than `10`. Only used if `init = "tree"`.
 
 - max_tree_depth:
 
@@ -206,11 +230,30 @@ rnnd_build(
 
 - margin:
 
-  How a tree assigns observations to a side of a split. `"explicit"`
-  uses a stored hyperplane and offset. `"implicit"` compares distances
-  to the two observations that define the split. The default, `"auto"`,
-  uses implicit margins for dense logical data with a packed binary
-  metric such as `"hamming"`, and explicit margins otherwise.
+  A character string specifying the method used to assign points to one
+  side of the hyperplane or the other. Possible values are:
+
+  - `"explicit"` categorizes all distance metrics as either Euclidean or
+    Angular (Euclidean after normalization), explicitly calculates a
+    hyperplane and offset, and then calculates the margin based on the
+    dot product with the hyperplane.
+
+  - `"implicit"` calculates the distance from a point to each of the
+    points defining the normal vector. The margin is calculated by
+    comparing the two distances: the point is assigned to the side of
+    the hyperplane that the normal vector point with the closest
+    distance belongs to.
+
+  - `"auto"` (the default) picks the margin method depending on whether
+    a binary-specific `metric` such as `"bhammming"` is chosen, in which
+    case `"implicit"` is used, and `"explicit"` otherwise:
+    binary-specific metrics involve storing the data in a way that isn't
+    very efficient for the `"explicit"` method and the binary-specific
+    metric is usually a lot faster than the generic equivalent such that
+    the cost of two distance calculations for the margin method is still
+    faster.
+
+  Only used if `init = "tree"`.
 
 - n_iters:
 
@@ -231,9 +274,7 @@ rnnd_build(
   Maximum number of candidate neighbors to try for each item in each
   iteration. Use relative to `k` to emulate the "rho" sampling parameter
   in the nearest neighbor descent paper. By default, this is set to `k`
-  or `60`, whichever is smaller. When `n_iters` is positive,
-  `max_candidates` cannot exceed the number of observations. With
-  `n_iters = 0`, no candidate heaps are allocated.
+  or `60`, whichever is smaller.
 
 - low_memory:
 
@@ -273,7 +314,7 @@ rnnd_build(
   example, setting this to `1.5` will keep all the forward neighbors and
   then half as many of the reverse neighbors, although exactly which
   neighbors are retained is also dependent on any occlusion pruning that
-  occurs. Set this to `NULL` or `Inf` to skip this step.
+  occurs. Set this to `NULL` to skip this step.
 
 - diversify_prob:
 
@@ -340,11 +381,6 @@ the approximate nearest neighbor index, a list containing:
   such as
   [`rnnd_query()`](https://jlmelville.github.io/rnndescent/reference/rnnd_query.md).
 
-The index includes the reference data and can be saved with
-[`base::saveRDS()`](https://rdrr.io/r/base/readRDS.html) and restored
-with [`base::readRDS()`](https://rdrr.io/r/base/readRDS.html). If you
-only need it for queries, you can remove `graph` before saving it.
-
 ## Details
 
 The process of k-nearest neighbor graph construction using Random
@@ -372,8 +408,7 @@ Vision and Pattern Recognition* (pp. 5713-5722).
 
 ## See also
 
-[`rnnd_query()`](https://jlmelville.github.io/rnndescent/reference/rnnd_query.md),
-[`rnnd_prepare()`](https://jlmelville.github.io/rnndescent/reference/rnnd_prepare.md)
+[`rnnd_query()`](https://jlmelville.github.io/rnndescent/reference/rnnd_query.md)
 
 ## Examples
 

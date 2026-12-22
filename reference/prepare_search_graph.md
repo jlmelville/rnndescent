@@ -184,7 +184,7 @@ prepare_search_graph(
   example, setting this to `1.5` will keep all the forward neighbors and
   then half as many of the reverse neighbors, although exactly which
   neighbors are retained is also dependent on any occlusion pruning that
-  occurs. Set this to `NULL` or `Inf` to skip this step.
+  occurs. Set this to `NULL` to skip this step.
 
 - prune_reverse:
 
@@ -301,9 +301,9 @@ iris_query_nn <- graph_knn_query(
   reference_graph = ref_search_graph, k = 4, metric = "euclidean",
   verbose = TRUE
 )
-#> 09:36:46 Using alt metric 'sqeuclidean' for 'euclidean'
-#> 09:36:46 Initializing from random neighbors
-#> 09:36:46 Generating random k-nearest neighbor graph from reference with k = 4
-#> 09:36:46 Searching nearest neighbor graph with epsilon = 0.1 and max_search_fraction = 1
-#> 09:36:46 Finished
+#> 13:09:57 Using alt metric 'sqeuclidean' for 'euclidean'
+#> 13:09:57 Initializing from random neighbors
+#> 13:09:57 Generating random k-nearest neighbor graph from reference with k = 4
+#> 13:09:57 Searching nearest neighbor graph with epsilon = 0.1 and max_search_fraction = 1
+#> 13:09:57 Finished
 ```

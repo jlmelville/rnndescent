@@ -61,33 +61,34 @@ rnnd_query(
 
 - epsilon:
 
-  Controls how far to explore beyond the current neighbors during graph
-  search (Iwasaki and Miyazaki, 2018). The search multiplies the
-  distance to the farthest current neighbor by `1 + epsilon` on the
-  internal distance scale. Default Euclidean search uses squared
-  distances, so `epsilon = 0.1` (the default) allows an ordinary
-  Euclidean distance about 4.88% larger (`sqrt(1.1) - 1`). With
-  `use_alt_metric = FALSE` for the search or when building the index,
-  the same value allows 10% more Euclidean distance. Larger values can
-  improve accuracy at the cost of more distance calculations. Use
-  `verbose = TRUE` to see the counts and `max_search_fraction` to limit
-  the work.
+  Controls trade-off between accuracy and search cost, as described by
+  Iwasaki and Miyazaki (2018). Setting `epsilon` to a positive value
+  specifies a distance tolerance on whether to explore the neighbors of
+  candidate points. The larger the value, the more neighbors will be
+  searched. A value of 0.1 allows query-candidate distances to be 10%
+  larger than the current most-distant neighbor of the query point, 0.2
+  means 20%, and so on. Suggested values are between 0-0.5, although
+  this value is highly dependent on the distribution of distances in the
+  dataset (higher dimensional data should choose a smaller cutoff). Too
+  large a value of `epsilon` will result in the query search approaching
+  brute force comparison. Use this parameter in conjunction with
+  `max_search_fraction` to prevent excessive run time. Default is 0.1.
+  If you set `verbose = TRUE`, statistics of the number of distance
+  calculations will be logged which can help you tune `epsilon`.
 
 - max_search_fraction:
 
-  Maximum fraction of reference observations to score per query during
-  graph traversal. The default is 1. At 0, the search returns the
-  starting neighbors. Finding those starting neighbors and filling any
-  empty slots takes place before this budget applies.
+  Maximum fraction of the reference data to search. This is a value
+  between 0 (search none of the reference data) and 1 (search all of the
+  data if necessary). This works in conjunction with `epsilon` and will
+  terminate the search early if the specified fraction of the reference
+  data has been searched. Default is 1.
 
 - init:
 
-  Starting neighbors for each query. By default an ordinary index uses
-  its stored search forest, or random neighbors if it has no forest. To
-  choose the starting points, supply a matrix of reference indices, a
-  graph list with `idx` and optional `dist`, or a compatible random
-  projection forest. A prepared index uses its own forest and requires
-  `init = NULL`.
+  An optional matrix of `k` initial nearest neighbors for each query
+  point. A prepared index requires `init = NULL` and uses its search
+  forest to initialize the query.
 
 - n_threads:
 
@@ -108,12 +109,11 @@ rnnd_query(
 
 ## Value
 
-A neighbor graph with two matrices and one row per query.
+the approximate nearest neighbor index, a list containing:
 
-- `idx` contains the 1-based indices of the neighbors in the reference
-  data.
+- `idx` an n by k matrix containing the nearest neighbor indices.
 
-- `dist` contains their distances in the requested metric.
+- `dist` an n by k matrix containing the nearest neighbor distances.
 
 ## References
 

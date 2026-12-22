@@ -47,8 +47,8 @@ nnd_knn(
 
 - k:
 
-  Number of nearest neighbors to return. With a supplied graph, the
-  default is the number of columns in its index matrix.
+  Number of nearest neighbors to return. Optional if `init` is
+  specified.
 
 - metric:
 
@@ -156,14 +156,14 @@ nnd_knn(
   - `"tree"` use the random projection tree method of Dasgupta and
     Freund (2008).
 
-  - a matrix of neighbor indices or a list containing:
+  - a pre-calculated neighbor graph. A list containing:
 
     - `idx` an `n` by `k` matrix containing the nearest neighbor
       indices.
 
     - `dist` (optional) an `n` by `k` matrix containing the nearest
       neighbor distances. If the input distances are omitted, they will
-      be calculated for you.
+      be calculated for you.'
 
   If `k` and `init` are specified as arguments to this function, and the
   number of neighbors provided in `init` is not equal to `k` then:
@@ -198,9 +198,7 @@ nnd_knn(
   Maximum number of candidate neighbors to try for each item in each
   iteration. Use relative to `k` to emulate the "rho" sampling parameter
   in the nearest neighbor descent paper. By default, this is set to `k`
-  or `60`, whichever is smaller. When `n_iters` is positive,
-  `max_candidates` cannot exceed the number of observations. With
-  `n_iters = 0`, no candidate heaps are allocated.
+  or `60`, whichever is smaller.
 
 - delta:
 
@@ -321,11 +319,11 @@ iris_nn <- nnd_knn(iris, k = 4, metric = "manhattan", n_threads = 1)
 
 # Use verbose flag to see information about progress
 iris_nn <- nnd_knn(iris, k = 4, metric = "euclidean", verbose = TRUE)
-#> 09:36:46 Using alt metric 'sqeuclidean' for 'euclidean'
-#> 09:36:46 Initializing neighbors using 'rand' method
-#> 09:36:46 Generating random k-nearest neighbor graph with k = 4
-#> 09:36:46 Running nearest neighbor descent for 7 iterations
-#> 09:36:46 Finished
+#> 13:09:56 Using alt metric 'sqeuclidean' for 'euclidean'
+#> 13:09:56 Initializing neighbors using 'rand' method
+#> 13:09:56 Generating random k-nearest neighbor graph with k = 4
+#> 13:09:56 Running nearest neighbor descent for 7 iterations
+#> 13:09:56 Finished
 
 # Nearest neighbor descent uses random initialization, but you can pass any
 # approximation using the init argument (as long as the metrics used to
@@ -335,11 +333,11 @@ iris_nn <- random_knn(iris, k = 4, metric = "euclidean")
 iris_nn <- nnd_knn(
   iris, init = iris_nn, metric = "euclidean", verbose = TRUE
 )
-#> 09:36:46 Using alt metric 'sqeuclidean' for 'euclidean'
-#> 09:36:46 Initializing from user-supplied graph
-#> 09:36:46 Applying metric correction to initial distances from 'euclidean' to 'sqeuclidean'
-#> 09:36:46 Running nearest neighbor descent for 7 iterations
-#> 09:36:46 Finished
+#> 13:09:56 Using alt metric 'sqeuclidean' for 'euclidean'
+#> 13:09:56 Initializing from user-supplied graph
+#> 13:09:56 Applying metric correction to initial distances from 'euclidean' to 'sqeuclidean'
+#> 13:09:56 Running nearest neighbor descent for 7 iterations
+#> 13:09:56 Finished
 
 # Number of iterations controls how much optimization is attempted. A smaller
 # value will run faster but give poorer results

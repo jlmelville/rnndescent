@@ -83,7 +83,7 @@
       <h1>How many trees should I use?</h1>
             
       
-      <small class="dont-index">Source: <a href="https://github.com/jlmelville/rnndescent/blob/master/vignettes/articles/tree-count.Rmd" class="external-link"><code>vignettes/articles/tree-count.Rmd</code></a></small>
+      <small class="dont-index">Source: <a href="https://github.com/jlmelville/rnndescent/blob/v0.3.0/vignettes/articles/tree-count.Rmd" class="external-link"><code>vignettes/articles/tree-count.Rmd</code></a></small>
       <div class="d-none name"><code>tree-count.Rmd</code></div>
     </div>
 
@@ -92,7 +92,8 @@
 <p>The RP forest initialization is intended to give NN-descent a
 starting set of neighbors that’s better than random.</p>
 <p>By default, <code><a href="../reference/rnnd_build.html">rnnd_build()</a></code> chooses the number of
-initialization trees from the number of observations, <span class="math inline">n</span>, using the following formula.</p>
+initialization trees using the same formula as PyNNDescent, based on the
+number of observations, <span class="math inline">n</span>:</p>
 <p><span class="math display">
 \text{trees} = \min\!\left(32,\; 5 +
 \operatorname{round}\!\left(n^{1/4}\right)\right).

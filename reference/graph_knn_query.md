@@ -204,24 +204,30 @@ graph_knn_query(
 
 - epsilon:
 
-  Controls how far to explore beyond the current neighbors during graph
-  search (Iwasaki and Miyazaki, 2018). The search multiplies the
-  distance to the farthest current neighbor by `1 + epsilon` on the
-  internal distance scale. Default Euclidean search uses squared
-  distances, so `epsilon = 0.1` (the default) allows an ordinary
-  Euclidean distance about 4.88% larger (`sqrt(1.1) - 1`). With
-  `use_alt_metric = FALSE` for the search or when building the index,
-  the same value allows 10% more Euclidean distance. Larger values can
-  improve accuracy at the cost of more distance calculations. Use
-  `verbose = TRUE` to see the counts and `max_search_fraction` to limit
-  the work.
+  Controls trade-off between accuracy and search cost, as described by
+  Iwasaki and Miyazaki (2018), by specifying a distance tolerance on
+  whether to explore the neighbors of candidate points. The larger the
+  value, the more neighbors will be searched. A value of 0.1 allows
+  query-candidate distances to be 10% larger than the current
+  most-distant neighbor of the query point, 0.2 means 20%, and so on.
+  Suggested values are between 0-0.5, although this value is highly
+  dependent on the distribution of distances in the dataset (higher
+  dimensional data should choose a smaller cutoff). Too large a value of
+  `epsilon` will result in the query search approaching brute force
+  comparison. Use this parameter in conjunction with
+  `max_search_fraction` and
+  [`prepare_search_graph()`](https://jlmelville.github.io/rnndescent/reference/prepare_search_graph.md)
+  to prevent excessive run time. Default is 0.1. If you set
+  `verbose = TRUE`, statistics of the number of distance calculations
+  will be logged which can help you tune `epsilon`.
 
 - max_search_fraction:
 
-  Maximum fraction of reference observations to score per query during
-  graph traversal. The default is 1. At 0, the search returns the
-  starting neighbors. Finding those starting neighbors and filling any
-  empty slots takes place before this budget applies.
+  Maximum fraction of the reference data to search. This is a value
+  between 0 (search none of the reference data) and 1 (search all of the
+  data if necessary). This works in conjunction with `epsilon` and will
+  terminate the search early if the specified fraction of the reference
+  data has been searched. Default is 1.
 
 - use_alt_metric:
 
@@ -300,11 +306,11 @@ iris_ref_graph <- nnd_knn(iris_ref, k = 4)
 iris_query_nn <- graph_knn_query(iris_query, iris_ref, iris_ref_graph,
   k = 4, metric = "euclidean", verbose = TRUE
 )
-#> 09:36:45 Using alt metric 'sqeuclidean' for 'euclidean'
-#> 09:36:45 Initializing from random neighbors
-#> 09:36:45 Generating random k-nearest neighbor graph from reference with k = 4
-#> 09:36:45 Searching nearest neighbor graph with epsilon = 0.1 and max_search_fraction = 1
-#> 09:36:45 Finished
+#> 13:09:55 Using alt metric 'sqeuclidean' for 'euclidean'
+#> 13:09:55 Initializing from random neighbors
+#> 13:09:55 Generating random k-nearest neighbor graph from reference with k = 4
+#> 13:09:55 Searching nearest neighbor graph with epsilon = 0.1 and max_search_fraction = 1
+#> 13:09:55 Finished
 
 # A more complete example, converting the initial knn into a search graph
 # and using a filtered random projection forest to initialize the search
