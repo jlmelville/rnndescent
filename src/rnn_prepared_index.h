@@ -27,7 +27,8 @@ namespace rnndescent {
 template <typename In>
 void rank_dense_observations(std::vector<In> &data, std::size_t dimension) {
   for (auto begin = data.begin(); begin != data.end(); begin += dimension) {
-    const auto ranks = tdoann::rankdata<In>(begin, begin + dimension);
+    const auto ranks =
+        tdoann::detail::spearman_ranks<In>(begin, begin + dimension);
     std::copy(ranks.cbegin(), ranks.cend(), begin);
   }
 }

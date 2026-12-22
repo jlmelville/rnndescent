@@ -6,6 +6,10 @@
 * Sparse searches with `metric = "spearmanr"` now retain neighbors for
   constant rows, including all-zero rows. The distance is zero when both
   rows are constant and one when only one is constant.
+* Dense Spearman searches now give a distance of exactly one between a
+  constant row and a varying row, even with thousands of features. This
+  can change which tied neighbors are returned. Rebuild affected indexes
+  to update their stored graphs and search trees.
 * `nnd_knn()`, `rnnd_knn()` and `rnnd_build()` now infer `k` from an initial
   index matrix when `k = NULL`. Supplied graphs now get the same checks on
   `k` as random and tree initialization.

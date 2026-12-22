@@ -564,10 +564,23 @@ Out sokal_sneath(It xbegin, It xend, It ybegin) {
   return num_not_equal / static_cast<Out>(0.5 * num_true_true + num_not_equal);
 }
 
+namespace detail {
+template <typename Out, typename It>
+std::vector<Out> spearman_ranks(It begin, It end) {
+  // Summing many identical ranks in single precision can give a constant
+  // row spurious variance. Its centered ranks are exactly zero.
+  if (std::all_of(begin, end, [begin](auto x) { return x == *begin; })) {
+    return std::vector<Out>(std::distance(begin, end), Out{0});
+  }
+  return rankdata<Out>(begin, end);
+}
+} // namespace detail
+
 template <typename Out, typename It>
 Out spearmanr(It xbegin, It xend, It ybegin) {
-  auto x_rank = rankdata<Out>(xbegin, xend);
-  auto y_rank = rankdata<Out>(ybegin, ybegin + std::distance(xbegin, xend));
+  auto x_rank = detail::spearman_ranks<Out>(xbegin, xend);
+  auto y_rank =
+      detail::spearman_ranks<Out>(ybegin, ybegin + std::distance(xbegin, xend));
 
   return correlation<Out>(x_rank.begin(), x_rank.end(), y_rank.begin());
 }

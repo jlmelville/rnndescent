@@ -324,7 +324,8 @@ class SpearmanQueryDistance final
 
   auto ranks(RankedRow &row, Iterator begin) const -> const std::vector<Out> & {
     std::call_once(row.ready, [&] {
-      row.values = tdoann::rankdata<Out>(begin, begin + this->ndim);
+      row.values =
+          tdoann::detail::spearman_ranks<Out>(begin, begin + this->ndim);
     });
     return row.values;
   }
