@@ -225,14 +225,38 @@ inline void validate_haversine_radians(const std::vector<In> &data,
   }
 }
 
+template <typename Metrics>
+auto lookup_metric(const Metrics &metrics, const std::string &metric,
+                   const char *data_type) {
+  const auto found = metrics.find(metric);
+  if (found != metrics.end()) {
+    return found->second;
+  }
+
+  std::vector<std::string> names;
+  for (const auto &entry : metrics) {
+    // Internal alternatives return transformed scores when selected directly.
+    if (entry.first.rfind("alternative-", 0) != 0) {
+      names.push_back(entry.first);
+    }
+  }
+  std::sort(names.begin(), names.end());
+  std::string choices;
+  for (const auto &name : names) {
+    if (!choices.empty()) {
+      choices += ", ";
+    }
+    choices += name;
+  }
+  Rcpp::stop("Unknown metric '" + metric + "' for " + data_type +
+             " data. Choose from " + choices + ".");
+}
+
 template <typename In, typename Out>
 std::pair<tdoann::DistanceFunc<In, Out>, tdoann::PreprocessFunc<In>>
 get_dense_distance_funcs(const std::string &metric) {
-  const auto &metric_map = get_metric_map<In, Out>();
-  if (metric_map.count(metric) == 0) {
-    Rcpp::stop("Unknown metric '" + metric + "' for dense data");
-  }
-  auto distance_func = metric_map.at(metric);
+  auto distance_func =
+      lookup_metric(get_metric_map<In, Out>(), metric, "dense");
 
   tdoann::PreprocessFunc<In> preprocess_func = nullptr;
   const auto &preprocess_map = get_preprocess_map<In>();
@@ -246,11 +270,8 @@ get_dense_distance_funcs(const std::string &metric) {
 template <typename In, typename Out>
 std::pair<tdoann::SparseDistanceFunc<In, Out>, tdoann::SparsePreprocessFunc<In>>
 get_sparse_distance_funcs(const std::string &metric) {
-  const auto &metric_map = get_sparse_metric_map<In, Out>();
-  if (metric_map.count(metric) == 0) {
-    Rcpp::stop("Unknown metric '" + metric + "' for sparse data");
-  }
-  auto distance_func = metric_map.at(metric);
+  auto distance_func =
+      lookup_metric(get_sparse_metric_map<In, Out>(), metric, "sparse");
 
   tdoann::SparsePreprocessFunc<In> preprocess_func = nullptr;
   const auto &preprocess_map = get_sparse_preprocess_map<In, Out>();
