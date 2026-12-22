@@ -1,3 +1,16 @@
+test_that("brute-force and random searches return one-based integer indices", {
+  set.seed(42)
+  data <- matrix(c(0, 1, 4), ncol = 1)
+  query <- data[c(3, 1), , drop = FALSE]
+  # Sampling all rows gives the same neighbors as an exhaustive search.
+  ids <- rbind(c(1L, 2L, 3L), c(2L, 1L, 3L), c(3L, 2L, 1L))
+  expect_identical(brute_force_knn(data, k = 3)$idx, ids)
+  expect_identical(random_knn(data, k = 3)$idx, ids)
+  for (search in list(brute_force_knn_query, random_knn_query)) {
+    expect_identical(search(query, data, k = 3)$idx, ids[c(3, 1), ])
+  }
+})
+
 test_that("supplied graph paths reject fractional neighbor identities", {
   data <- matrix(c(0, 1, 3, 6), ncol = 1)
   graph <- brute_force_knn(data, k = 2)

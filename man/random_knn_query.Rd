@@ -132,7 +132,8 @@ column-oriented will save some memory and (a small amount of) CPU usage.}
 \value{
 an approximate nearest neighbor graph as a list containing:
 \itemize{
-\item \code{idx} an n by k matrix containing the nearest neighbor indices.
+\item \code{idx} an n by k integer matrix of 1-based neighbor indices in
+\code{reference}.
 \item \code{dist} an n by k matrix containing the nearest neighbor distances.
 }
 }

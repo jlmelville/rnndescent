@@ -1,5 +1,8 @@
 # rnndescent (development version)
 
+* `brute_force_knn()`, `random_knn()` and their query counterparts now
+  return `idx` as an integer matrix. Neighbor indices are still 1-based,
+  with zero for missing neighbors.
 * `k_occur()` now reports an error for `NA` neighbor indices, which could
   crash R. Use zero for missing neighbors. Fractional indices and fractional
   values of `k` are also rejected.

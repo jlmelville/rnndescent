@@ -117,10 +117,7 @@ test_that("empty queries return typed matrices and allow subsequent ordinary que
       query <- fixture$queries[[name]]
       expect_identical(query(fixture$empty), empty_neighbors(2), info = name)
       control <- query(fixture$one)
-      expect_identical(
-        typeof(control$idx),
-        if (name %in% c("brute", "random")) "double" else "integer"
-      )
+      expect_type(control$idx, "integer")
       pairs <- as.matrix(case[[1]])[control$idx[1, ], , drop = FALSE]
       first <- as.matrix(case[[1]])[1, ]
       distances <- if (case[[4]] == "hamming") {

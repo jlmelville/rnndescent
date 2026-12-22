@@ -861,7 +861,7 @@ rnnd_knn <- function(
 #'   already column-oriented will save some memory and (a small amount of) CPU
 #'   usage.
 #' @return the nearest neighbor graph as a list containing:
-#'   * `idx` an n by k matrix containing the nearest neighbor indices.
+#'   * `idx` an n by k integer matrix of 1-based neighbor indices.
 #'   * `dist` an n by k matrix containing the nearest neighbor distances.
 #' @examples
 #' # Find the 4 nearest neighbors using Euclidean distance
@@ -944,7 +944,7 @@ brute_force_knn <- function(
       )
   }
 
-  res$idx <- res$idx + 1
+  res$idx <- res$idx + 1L
 
   if (metric != actual_metric) {
     res$dist <-
@@ -992,7 +992,7 @@ brute_force_knn <- function(
 #'   already column-oriented will save some memory and (a small amount of) CPU
 #'   usage.
 #' @return a random neighbor graph as a list containing:
-#'   * `idx` an n by k matrix containing the nearest neighbor indices.
+#'   * `idx` an n by k integer matrix of 1-based neighbor indices.
 #'   * `dist` an n by k matrix containing the nearest neighbor distances.
 #' @examples
 #' # Find 4 random neighbors and calculate their Euclidean distance
@@ -1051,7 +1051,7 @@ random_knn <-
       n_threads = n_threads,
       verbose = verbose
     )
-    res$idx <- res$idx + 1
+    res$idx <- res$idx + 1L
 
     if (metric != actual_metric) {
       res$dist <-
@@ -1590,7 +1590,7 @@ finish_nnd_graph <- function(res, k, metric, actual_metric, verbose) {
 #'   your data will be converted to column storage. Passing it already
 #'   column-oriented will save some memory and (a small amount of) CPU usage.
 #' @return the nearest neighbor graph as a list containing:
-#'   * `idx` an n by k matrix containing the nearest neighbor indices in
+#'   * `idx` an n by k integer matrix of 1-based neighbor indices in
 #'   `reference`.
 #'   * `dist` an n by k matrix containing the nearest neighbor distances to the
 #'   items in `reference`.
@@ -1681,9 +1681,7 @@ brute_force_knn_query <- function(
       verbose = verbose
     )
   }
-  if (ncol(query) > 0L) {
-    res$idx <- res$idx + 1
-  }
+  res$idx <- res$idx + 1L
 
   if (use_alt_metric) {
     res$dist <-
@@ -1744,7 +1742,8 @@ brute_force_knn_query <- function(
 #'   your data will be converted to column storage. Passing it already
 #'   column-oriented will save some memory and (a small amount of) CPU usage.
 #' @return an approximate nearest neighbor graph as a list containing:
-#'   * `idx` an n by k matrix containing the nearest neighbor indices.
+#'   * `idx` an n by k integer matrix of 1-based neighbor indices in
+#'     `reference`.
 #'   * `dist` an n by k matrix containing the nearest neighbor distances.
 #' @examples
 #' # 100 reference iris items
@@ -1807,9 +1806,7 @@ random_knn_query <-
       n_threads = n_threads,
       verbose = verbose
     )
-    if (ncol(query) > 0L) {
-      res$idx <- res$idx + 1
-    }
+    res$idx <- res$idx + 1L
 
     if (use_alt_metric) {
       res$dist <-

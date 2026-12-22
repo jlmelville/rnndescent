@@ -110,7 +110,7 @@ usage.}
 \value{
 the nearest neighbor graph as a list containing:
 \itemize{
-\item \code{idx} an n by k matrix containing the nearest neighbor indices.
+\item \code{idx} an n by k integer matrix of 1-based neighbor indices.
 \item \code{dist} an n by k matrix containing the nearest neighbor distances.
 }
 }

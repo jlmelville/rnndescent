@@ -53,7 +53,7 @@ for (metric in c("jensenshannon", "symmetrickl")) {
         )
         # The omitted JS term previously let an unlike point beat exact self;
         # KL dropped the rare counts entirely. Both must retain their distance.
-        expect_identical(result$idx, matrix(c(1, 2), nrow = 1))
+        expect_identical(result$idx, matrix(c(1L, 2L), nrow = 1))
         expect_true(all(
           is.finite(result$dist) & abs(result$dist - expected) < 2e-7
         ))
