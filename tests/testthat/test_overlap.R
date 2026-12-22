@@ -63,3 +63,22 @@ test_that("overlap diagnoses too few neighbor columns and unequal row counts", {
     "'idx1' and 'idx2' must have the same number of rows"
   )
 })
+
+test_that("overlap requires a positive integer width available in both graphs", {
+  idx <- matrix(1:6, nrow = 2)
+  for (k in list(0, -1, 1.5, TRUE, "1", NA_real_, c(1, 2))) {
+    expect_error(neighbor_overlap(idx, idx, k = k), "k must be")
+  }
+  narrow <- idx[, 1:2]
+  expect_error(neighbor_overlap(narrow, idx, k = 3), "k must be")
+  expect_equal(neighbor_overlap(narrow, idx), 1)
+})
+
+test_that("overlap uses the requested width even with missing neighbors", {
+  idx <- matrix(c(1L, 0L), nrow = 1)
+  expect_equal(neighbor_overlap(idx, idx), 0.5)
+  empty <- idx[0, , drop = FALSE]
+  result <- neighbor_overlap(empty, empty, ret_vec = TRUE)
+  expect_identical(result$overlaps, numeric())
+  expect_true(is.nan(result$mean))
+})

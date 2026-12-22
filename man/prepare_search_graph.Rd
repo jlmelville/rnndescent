@@ -129,7 +129,7 @@ the given fraction of reverse neighbors (if they exist). For example,
 setting this to \code{1.5} will keep all the forward neighbors and then
 half as many of the reverse neighbors, although exactly which neighbors are
 retained is also dependent on any occlusion pruning that occurs. Set this
-to \code{NULL} to skip this step.}
+to \code{NULL} or \code{Inf} to skip this step.}
 
 \item{prune_reverse}{If \code{TRUE}, prune the reverse neighbors of each item
 before the reverse graph diversification step using

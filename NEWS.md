@@ -6,6 +6,12 @@
 * Sparse searches with `metric = "spearmanr"` now retain neighbors for
   constant rows, including all-zero rows. The distance is zero when both
   rows are constant and one when only one is constant.
+* `nnd_knn()`, `rnnd_knn()` and `rnnd_build()` now infer `k` from an initial
+  index matrix when `k = NULL`. Supplied graphs now get the same checks on
+  `k` as random and tree initialization.
+* `neighbor_overlap()` checks that `k` fits both graphs and returns `NaN`
+  for graphs with no rows. `rnnd_build()` and `prepare_search_graph()`
+  reject invalid pruning controls before drawing random numbers.
 * `rnnd_knn()` and `rnnd_build()` can build Euclidean graphs faster on
   dense matrices with observations in rows. With the default tree
   initialization, refinement can skip pairs already compared in the

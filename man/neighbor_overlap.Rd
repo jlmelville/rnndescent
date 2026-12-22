@@ -14,30 +14,33 @@ neighbor indices. Can also be a list containing an \code{idx} element.}
 neighbor indices. Can also be a list containing an \code{idx} element. This is
 considered to be the ground truth.}
 
-\item{k}{Number of neighbors to consider. If \code{NULL}, then the minimum of the
-number of neighbors in \code{idx1} and \code{idx2} is used.}
+\item{k}{A positive integer no larger than the number of columns in either
+index matrix. If \code{NULL}, use the smaller column count.}
 
 \item{ret_vec}{If \code{TRUE}, also return a vector containing the per-item
 overlap.}
 }
 \value{
 The mean overlap between \code{idx1} and \code{idx2}. If \code{ret_vec = TRUE},
-then a list containing the mean overlap and the overlap of each item in
-is returned with names \code{mean} and \code{overlaps}, respectively.
+return a list with the mean (\code{mean}) and the per-row values (\code{overlaps}).
+For zero rows, the mean is \code{NaN} and the vector of overlaps is empty.
 }
 \description{
-Calculates the mean average number of neighbors in common between the two
-graphs. The per-item overlap can also be returned. This function can be
-useful as a measure of accuracy of approximation algorithms, if the
-exact nearest neighbors are known, or as a measure of diversity of two
-different approximate graphs.
+Calculates the mean fraction of neighbors shared by the two graphs.
+Use this to measure the accuracy of an approximate graph against exact
+neighbors or to compare two approximate graphs.
 }
 \details{
 The graph format is the same as that returned by e.g. \code{\link[=nnd_knn]{nnd_knn()}} and should
 be of dimensions n by k, where n is the number of points and k is the number
 of neighbors. If you pass a neighbor graph directly, the index matrix will be
 extracted if present. If the two graphs have different numbers of neighbors,
-then the smaller number of neighbors is used.
+then the smaller number of neighbors is used by default.
+
+For each row, the overlap is the number of distinct neighbors shared in
+the first \code{k} columns divided by \code{k}. Zero marks a missing neighbor and
+never counts as a match. For example, a row with two distinct neighbors
+and two zeros has overlap 0.5 with itself at \code{k = 4}.
 }
 \examples{
 set.seed(1337)

@@ -192,6 +192,9 @@ check_graph_indices <- function(idx, graph_name) {
 }
 
 check_init_graph <- function(nn, n_points, n_reference) {
+  if (is.matrix(nn)) {
+    nn <- list(idx = nn)
+  }
   if (!is.list(nn)) {
     stop("initial neighbor graph must be a list")
   }
@@ -251,7 +254,7 @@ check_graph_entries <- function(graph, n_reference, graph_name) {
   }
 }
 
-# Data and query are column-oriented. Zero indices are filled by the caller.
+# The graph is checked and data and query are column-oriented.
 prepare_init_graph <- function(
   nn,
   k,
@@ -261,13 +264,6 @@ prepare_init_graph <- function(
   n_threads = 0,
   verbose = FALSE
 ) {
-  if (is.matrix(nn)) {
-    nn <- list(idx = nn)
-  }
-  n_reference <- ncol(data)
-  n_points <- if (is.null(query)) n_reference else ncol(query)
-  nn <- check_init_graph(nn, n_points, n_reference)
-
   if (ncol(nn$idx) > k) {
     nn$idx <- nn$idx[, seq_len(k), drop = FALSE]
     if (!is.null(nn$dist)) {
@@ -280,6 +276,7 @@ prepare_init_graph <- function(
   }
   extra <- k - ncol(nn$idx)
   if (extra > 0) {
+    n_points <- nrow(nn$idx)
     nn$idx <- cbind(nn$idx, matrix(0L, n_points, extra))
     nn$dist <- cbind(nn$dist, matrix(NA_real_, n_points, extra))
   }

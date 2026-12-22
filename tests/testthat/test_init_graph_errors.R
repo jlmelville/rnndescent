@@ -43,3 +43,47 @@ test_that("graph queries diagnose malformed initial distances", {
     fixed = TRUE
   )
 })
+
+test_that("descent infers k from supplied indices and validates explicit widths", {
+  data <- matrix(2^(0:5), ncol = 1)
+  graph <- brute_force_knn(data, k = 3)
+  for (build in list(nnd_knn, rnnd_knn, rnnd_build)) {
+    for (init in list(graph$idx, graph)) {
+      for (k in list(0, -1, 1.5, 7, c(2, 3))) {
+        expect_error(
+          build(data, k = k, init = init, n_iters = 0),
+          "k must be a single integer between 1 and 6"
+        )
+      }
+      result <- build(data, k = NULL, init = init, n_iters = 0)
+      if (identical(build, rnnd_build)) {
+        result <- result$graph
+      }
+      expect_equal(result$idx, graph$idx)
+      expect_equal(result$dist, graph$dist)
+    }
+  }
+})
+
+test_that("descent checks the supplied graph before inferring k", {
+  data <- matrix(1:4, ncol = 1)
+  expect_error(
+    nnd_knn(data, init = FALSE),
+    "initial neighbor graph must be a list"
+  )
+  expect_error(nnd_knn(data, init = list(idx = 1:4)), "'idx' must be a matrix")
+  expect_error(nnd_knn(data, init = matrix(1L, 4, 5)), "k must be")
+})
+
+test_that("supplied graphs respect explicit and default result widths", {
+  data <- matrix(seq_len(32), ncol = 1)
+  graph <- brute_force_knn(data, k = 3)
+  small <- nnd_knn(data, k = 1, init = graph, n_iters = 0)
+  expect_equal(small$idx[, 1], seq_len(32))
+  set.seed(121)
+  padded <- rnnd_knn(data, init = graph$idx, n_iters = 0)
+  expect_equal(ncol(padded$idx), 30)
+  expect_true(all(padded$idx > 0))
+  index <- rnnd_build(data, init = graph, n_iters = 0)
+  expect_equal(ncol(index$graph$idx), 30)
+})

@@ -36,8 +36,8 @@ matrix first (otherwise you will get the slower dense numerical version).
 Numeric feature values must be finite: \code{NA}, \code{NaN}, \code{Inf} and \code{-Inf}
 are not allowed.}
 
-\item{k}{Number of nearest neighbors to return. Optional if \code{init} is
-specified.}
+\item{k}{Number of nearest neighbors to return. With a supplied graph,
+the default is the number of columns in its index matrix.}
 
 \item{metric}{Type of distance calculation to use. One of:
 \itemize{
@@ -107,12 +107,12 @@ graph to optimize. One of:
 \item \code{"rand"} random initialization (the default).
 \item \code{"tree"} use the random projection tree method of Dasgupta and Freund
 (2008).
-\item a pre-calculated neighbor graph. A list containing:
+\item a matrix of neighbor indices or a list containing:
 \itemize{
 \item \code{idx} an \code{n} by \code{k} matrix containing the nearest neighbor indices.
 \item \code{dist} (optional) an \code{n} by \code{k} matrix containing the nearest
 neighbor distances. If the input distances are omitted, they will be
-calculated for you.'
+calculated for you.
 }
 }
 

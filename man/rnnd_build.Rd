@@ -43,8 +43,8 @@ Numeric feature values must be finite: \code{NA}, \code{NaN}, \code{Inf} and \co
 are not allowed.}
 
 \item{k}{Number of neighbors per observation in the training graph.
-Defaults to 30. With an initial graph list, set \code{k = NULL} to use the
-number of columns in \code{init$idx}. Choose a width close to the number of
+Defaults to 30. With a supplied graph, set \code{k = NULL} to use the
+number of columns in its index matrix. Choose a width close to the number of
 neighbors you expect to retrieve. Each query can request a different \code{k}.}
 
 \item{metric}{Type of distance calculation to use. One of:
@@ -118,9 +118,9 @@ Set \code{use_alt_metric = FALSE} to use ordinary Jaccard for queries.}
 
 \item{init}{How to initialize the training graph. The default, \code{"tree"},
 finds candidate neighbors with a random projection forest using \code{margin}.
-Use \code{"rand"} for random neighbors, or supply a graph list with an \code{idx}
-matrix and optional \code{dist} matrix. Each row gives one observation's
-neighbors in order of increasing distance. Supplied distances use the
+Use \code{"rand"} for random neighbors, or supply an index matrix or a graph
+list with an \code{idx} matrix and optional \code{dist} matrix. Each row gives one
+observation's neighbors in increasing distance order. Distances use the
 requested \code{metric}. Omit \code{dist} to calculate them from \code{data}.
 If the graph is wider than \code{k}, only the first \code{k} columns are used.
 If it is narrower, random neighbors fill the remaining slots.}
@@ -197,7 +197,7 @@ the given fraction of reverse neighbors (if they exist). For example,
 setting this to \code{1.5} will keep all the forward neighbors and then
 half as many of the reverse neighbors, although exactly which neighbors are
 retained is also dependent on any occlusion pruning that occurs. Set this
-to \code{NULL} to skip this step.}
+to \code{NULL} or \code{Inf} to skip this step.}
 
 \item{diversify_prob}{the degree of diversification of the search graph
 by removing unnecessary edges through occlusion pruning. This should take a

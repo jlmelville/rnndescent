@@ -39,7 +39,7 @@ Numeric feature values must be finite: \code{NA}, \code{NaN}, \code{Inf} and \co
 are not allowed.}
 
 \item{k}{Number of neighbors per observation. Defaults to 30. With an
-initial graph list, set \code{k = NULL} to use the number of columns in \code{init$idx}.}
+initial graph, set \code{k = NULL} to use the width of its index matrix.}
 
 \item{metric}{Type of distance calculation to use. One of:
 \itemize{
@@ -110,9 +110,9 @@ ordinary packed Jaccard.}
 
 \item{init}{How to initialize the training graph. The default, \code{"tree"},
 finds candidate neighbors with a random projection forest using \code{margin}.
-Use \code{"rand"} for random neighbors, or supply a graph list with an \code{idx}
-matrix and optional \code{dist} matrix. Each row gives one observation's
-neighbors in order of increasing distance. Supplied distances use the
+Use \code{"rand"} for random neighbors, or supply an index matrix or a graph
+list with an \code{idx} matrix and optional \code{dist} matrix. Each row gives one
+observation's neighbors in increasing distance order. Distances use the
 requested \code{metric}. Omit \code{dist} to calculate them from \code{data}.
 If the graph is wider than \code{k}, only the first \code{k} columns are used.
 If it is narrower, random neighbors fill the remaining slots.}

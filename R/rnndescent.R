@@ -24,8 +24,8 @@
 #'   Numeric feature values must be finite: `NA`, `NaN`, `Inf` and `-Inf`
 #'   are not allowed.
 #' @param k Number of neighbors per observation in the training graph.
-#'   Defaults to 30. With an initial graph list, set `k = NULL` to use the
-#'   number of columns in `init$idx`. Choose a width close to the number of
+#'   Defaults to 30. With a supplied graph, set `k = NULL` to use the
+#'   number of columns in its index matrix. Choose a width close to the number of
 #'   neighbors you expect to retrieve. Each query can request a different `k`.
 #' @template metric
 #' @param use_alt_metric If `TRUE`, use alternative scores such as squared
@@ -36,9 +36,9 @@
 #'   Set `use_alt_metric = FALSE` to use ordinary Jaccard for queries.
 #' @param init How to initialize the training graph. The default, `"tree"`,
 #'   finds candidate neighbors with a random projection forest using `margin`.
-#'   Use `"rand"` for random neighbors, or supply a graph list with an `idx`
-#'   matrix and optional `dist` matrix. Each row gives one observation's
-#'   neighbors in order of increasing distance. Supplied distances use the
+#'   Use `"rand"` for random neighbors, or supply an index matrix or a graph
+#'   list with an `idx` matrix and optional `dist` matrix. Each row gives one
+#'   observation's neighbors in increasing distance order. Distances use the
 #'   requested `metric`. Omit `dist` to calculate them from `data`.
 #'   If the graph is wider than `k`, only the first `k` columns are used.
 #'   If it is narrower, random neighbors fill the remaining slots.
@@ -111,7 +111,7 @@
 #'   setting this to `1.5` will keep all the forward neighbors and then
 #'   half as many of the reverse neighbors, although exactly which neighbors are
 #'   retained is also dependent on any occlusion pruning that occurs. Set this
-#'   to `NULL` to skip this step.
+#'   to `NULL` or `Inf` to skip this step.
 #' @param prune_reverse If `TRUE`, prune the reverse neighbors of each item
 #'   before the reverse graph diversification step using
 #'   `pruning_degree_multiplier`. Because the number of reverse neighbors can be
@@ -198,7 +198,11 @@ rnnd_build <- function(
   obs <- match.arg(toupper(obs), c("C", "R"))
   n_threads <- check_n_threads(n_threads)
   n_search_trees <- check_count(n_search_trees, "n_search_trees")
-  check_search_graph_controls(diversify_prob, pruning_degree_multiplier)
+  check_search_graph_controls(
+    diversify_prob,
+    pruning_degree_multiplier,
+    prune_reverse
+  )
   data <- x2m(data, obs)
   # Classed inputs can dispatch their own transpose method.
   if (obs == "R" && is.object(data)) {
@@ -724,7 +728,7 @@ can_validate_reference_on_copy <- function(reference, metric, init) {
 #'
 #' @inheritParams rnnd_build
 #' @param k Number of neighbors per observation. Defaults to 30. With an
-#'   initial graph list, set `k = NULL` to use the number of columns in `init$idx`.
+#'   initial graph, set `k = NULL` to use the width of its index matrix.
 #' @param use_alt_metric If `TRUE`, use alternative scores such as squared
 #'   Euclidean distance internally and return distances in the requested metric.
 #'   With `metric = "jaccard"` and a dense logical matrix, construction uses
@@ -1063,19 +1067,19 @@ random_knn <-
 #'   matrix first (otherwise you will get the slower dense numerical version).
 #'   Numeric feature values must be finite: `NA`, `NaN`, `Inf` and `-Inf`
 #'   are not allowed.
-#' @param k Number of nearest neighbors to return. Optional if `init` is
-#'   specified.
+#' @param k Number of nearest neighbors to return. With a supplied graph,
+#'   the default is the number of columns in its index matrix.
 #' @template metric
 #' @param init Name of the initialization strategy or initial `data` neighbor
 #'   graph to optimize. One of:
 #'   - `"rand"` random initialization (the default).
 #'   - `"tree"` use the random projection tree method of Dasgupta and Freund
 #'   (2008).
-#'   - a pre-calculated neighbor graph. A list containing:
+#'   - a matrix of neighbor indices or a list containing:
 #'       - `idx` an `n` by `k` matrix containing the nearest neighbor indices.
 #'       - `dist` (optional) an `n` by `k` matrix containing the nearest
 #'       neighbor distances. If the input distances are omitted, they will be
-#'       calculated for you.'
+#'       calculated for you.
 #'
 #'   If `k` and `init` are specified as arguments to this function, and the
 #'   number of neighbors provided in `init` is not equal to `k` then:
@@ -1345,15 +1349,17 @@ nnd_knn_impl <- function(
     row_graph <- input$rows
   }
   n_reference <- if (row_graph) nrow(data) else ncol(data)
-  if (!is.character(init) && is.null(k)) {
-    k <- ncol(init$idx)
-  }
   if (is.character(init)) {
     if (is.null(k)) {
       stop("Must provide k")
     }
-    check_k(k, n_reference)
+  } else {
+    init <- check_init_graph(init, n_reference, n_reference)
+    if (is.null(k)) {
+      k <- ncol(init$idx)
+    }
   }
+  check_k(k, n_reference)
   if (is.null(max_candidates)) {
     max_candidates <- min(k, 60)
   }
@@ -1437,15 +1443,11 @@ nnd_knn_impl <- function(
         " neighbors for all points"
       )
     }
+    init <- check_init_graph(init, n_reference, n_reference)
   } else {
     tsmessage("Initializing from user-supplied graph")
     # user-supplied input may need to be transformed to the actual metric
-    if (
-      metric != actual_metric &&
-        !is.null(init) &&
-        is.list(init) &&
-        !is.null(init$dist)
-    ) {
+    if (metric != actual_metric && !is.null(init$dist)) {
       tsmessage(
         "Applying metric correction to initial distances from '",
         metric,
@@ -2103,7 +2105,7 @@ graph_knn_query_impl <- function(
 
   init <-
     prepare_init_graph(
-      nn = init,
+      nn = check_init_graph(init, ncol(query), ncol(reference)),
       k = k,
       query = query,
       data = reference,
@@ -2298,7 +2300,7 @@ graph_knn_query_impl <- function(
 #'   setting this to `1.5` will keep all the forward neighbors and then
 #'   half as many of the reverse neighbors, although exactly which neighbors are
 #'   retained is also dependent on any occlusion pruning that occurs. Set this
-#'   to `NULL` to skip this step.
+#'   to `NULL` or `Inf` to skip this step.
 #' @param prune_reverse If `TRUE`, prune the reverse neighbors of each item
 #'   before the reverse graph diversification step using
 #'   `pruning_degree_multiplier`. Because the number of reverse neighbors can be
@@ -2364,7 +2366,11 @@ prepare_search_graph <- function(
   obs <- match.arg(toupper(obs), c("C", "R"))
   n_threads <- check_n_threads(n_threads)
 
-  check_search_graph_controls(diversify_prob, pruning_degree_multiplier)
+  check_search_graph_controls(
+    diversify_prob,
+    pruning_degree_multiplier,
+    prune_reverse
+  )
 
   data <- x2m(data, obs)
   if (obs == "R") {
@@ -2386,25 +2392,29 @@ prepare_search_graph <- function(
 
 check_search_graph_controls <- function(
   diversify_prob,
-  pruning_degree_multiplier
+  pruning_degree_multiplier,
+  prune_reverse
 ) {
+  if (!is.null(diversify_prob)) {
+    check_unit_interval(diversify_prob, "diversify_prob")
+  }
   if (!is.null(pruning_degree_multiplier)) {
-    valid_degree <- pruning_degree_multiplier > 0
+    degree <- pruning_degree_multiplier
     if (
-      !(is.logical(valid_degree) && !anyNA(valid_degree) && all(valid_degree))
+      !is.numeric(degree) ||
+        length(degree) != 1L ||
+        is.na(degree) ||
+        degree <= 0
     ) {
-      stop("'pruning_degree_multiplier' must be greater than 0")
+      stop("pruning_degree_multiplier must be a single positive number or NULL")
     }
   }
-  if (!is.null(diversify_prob)) {
-    valid_prob <- diversify_prob <= 1
-    if (!(is.logical(valid_prob) && !anyNA(valid_prob) && all(valid_prob))) {
-      stop("'diversify_prob' must be between 0 and 1")
-    }
-    valid_prob <- diversify_prob >= 0
-    if (!(is.logical(valid_prob) && !anyNA(valid_prob) && all(valid_prob))) {
-      stop("'diversify_prob' must be between 0 and 1")
-    }
+  if (
+    !is.logical(prune_reverse) ||
+      length(prune_reverse) != 1L ||
+      is.na(prune_reverse)
+  ) {
+    stop("prune_reverse must be TRUE or FALSE")
   }
   invisible(NULL)
 }
@@ -2741,30 +2751,33 @@ merge_knn <- function(
 
 #' Overlap between the indices of two nearest neighbor graphs
 #'
-#' Calculates the mean average number of neighbors in common between the two
-#' graphs. The per-item overlap can also be returned. This function can be
-#' useful as a measure of accuracy of approximation algorithms, if the
-#' exact nearest neighbors are known, or as a measure of diversity of two
-#' different approximate graphs.
+#' Calculates the mean fraction of neighbors shared by the two graphs.
+#' Use this to measure the accuracy of an approximate graph against exact
+#' neighbors or to compare two approximate graphs.
 #'
 #' The graph format is the same as that returned by e.g. [nnd_knn()] and should
 #' be of dimensions n by k, where n is the number of points and k is the number
 #' of neighbors. If you pass a neighbor graph directly, the index matrix will be
 #' extracted if present. If the two graphs have different numbers of neighbors,
-#' then the smaller number of neighbors is used.
+#' then the smaller number of neighbors is used by default.
+#'
+#' For each row, the overlap is the number of distinct neighbors shared in
+#' the first `k` columns divided by `k`. Zero marks a missing neighbor and
+#' never counts as a match. For example, a row with two distinct neighbors
+#' and two zeros has overlap 0.5 with itself at `k = 4`.
 #'
 #' @param idx1 Indices of a nearest neighbor graph, i.e. a matrix of nearest
 #'   neighbor indices. Can also be a list containing an `idx` element.
 #' @param idx2 Indices of a nearest neighbor graph, i.e. a matrix of nearest
 #'   neighbor indices. Can also be a list containing an `idx` element. This is
 #'   considered to be the ground truth.
-#' @param k Number of neighbors to consider. If `NULL`, then the minimum of the
-#'   number of neighbors in `idx1` and `idx2` is used.
+#' @param k A positive integer no larger than the number of columns in either
+#'   index matrix. If `NULL`, use the smaller column count.
 #' @param ret_vec If `TRUE`, also return a vector containing the per-item
 #'   overlap.
 #' @return The mean overlap between `idx1` and `idx2`. If `ret_vec = TRUE`,
-#'  then a list containing the mean overlap and the overlap of each item in
-#'  is returned with names `mean` and `overlaps`, respectively.
+#'   return a list with the mean (`mean`) and the per-row values (`overlaps`).
+#'   For zero rows, the mean is `NaN` and the vector of overlaps is empty.
 #' @examples
 #' set.seed(1337)
 #' # Generate two random neighbor graphs for iris
@@ -2805,7 +2818,7 @@ neighbor_overlapv <-
     if (is.null(k)) {
       k <- min(ncol(idx), ncol(ref_idx))
     }
-
+    k <- check_count(k, "k", max = ncol(idx))
     if (ncol(ref_idx) < k) {
       stop("Not enough columns in 'idx2' for k = ", k)
     }
@@ -2815,19 +2828,11 @@ neighbor_overlapv <-
       stop("'idx1' and 'idx2' must have the same number of rows")
     }
 
-    nbr_start <- 1
-    nbr_end <- k
-
-    ref_start <- nbr_start
-    ref_end <- nbr_end
-
-    nbr_range <- nbr_start:nbr_end
-    ref_range <- ref_start:ref_end
-
-    total_intersect <- rep(0, times = n)
-    for (i in 1:n) {
+    nbr_range <- seq_len(k)
+    total_intersect <- numeric(n)
+    for (i in seq_len(n)) {
       nbrs <- idx[i, nbr_range]
-      ref_nbrs <- ref_idx[i, ref_range]
+      ref_nbrs <- ref_idx[i, nbr_range]
       total_intersect[i] <-
         length(intersect(nbrs[nbrs != 0L], ref_nbrs[ref_nbrs != 0L]))
     }
