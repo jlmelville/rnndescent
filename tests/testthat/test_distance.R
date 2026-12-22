@@ -556,6 +556,56 @@ test_that("Spearman Rank", {
   )
 })
 
+test_that("Spearman searches retain constant rows and their neighbors", {
+  x <- rbind(
+    c(0, 0, 0, 0, 0),
+    c(2, 2, 2, 2, 2),
+    c(-1, 0, 0, 2, 0),
+    c(1, 3, 0, 0, 0)
+  )
+  # The two varying rows have rank correlation -1/2 after averaging ties.
+  expected <- rbind(
+    c(0, 0, 1, 1),
+    c(0, 0, 1, 1),
+    c(1, 1, 0, 1.5),
+    c(1, 1, 1.5, 0)
+  )
+  for (data in list(x, Matrix::drop0(x))) {
+    for (threads in c(0L, 2L)) {
+      graphs <- list(
+        brute_force_knn(data, k = 4, metric = "spearmanr", n_threads = threads),
+        brute_force_knn_query(
+          data,
+          data,
+          k = 4,
+          metric = "spearmanr",
+          n_threads = threads
+        )
+      )
+      for (graph in graphs) {
+        for (i in 1:4) {
+          ids <- graph$idx[i, ]
+          expect_equal(sort(ids), 1:4)
+          expect_equal(
+            graph$dist[i, order(ids)],
+            expected[i, ],
+            tolerance = 1e-6
+          )
+        }
+      }
+    }
+  }
+})
+
+test_that("wide constant rows keep exact sparse Spearman distances", {
+  # Averaging 6002 tied ranks in single precision can give a nonzero variance.
+  n <- 6002L
+  x <- Matrix::drop0(rbind(numeric(n), rep(2, n), c(-1, 2, numeric(n - 2))))
+  idx <- matrix(rep(1:3, each = 3), nrow = 3)
+  distances <- knn_distances(x, idx, metric = "spearmanr")
+  expect_equal(distances$dist, rbind(c(0, 0, 1), c(0, 0, 1), c(1, 1, 0)))
+})
+
 test_that("cached Spearman queries preserve tied ranks and constant vectors", {
   set.seed(94L)
   reference <- matrix(sample(-4:4, 33L * 64L, replace = TRUE), 33L, 64L)

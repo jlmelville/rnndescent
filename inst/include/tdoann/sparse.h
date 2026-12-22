@@ -990,6 +990,22 @@ Out sparse_spearmanr(
     typename std::vector<std::size_t>::const_iterator ind2_start,
     std::size_t ind2_size, DataIt data2_start, std::size_t ndim) {
 
+  // Rounding the average of many tied ranks can give a constant row a
+  // nonzero variance. Check the original values before ranking.
+  const auto is_constant = [ndim](DataIt first, std::size_t size) {
+    if (size < ndim) {
+      // With implicit zeros, a constant row has no stored entries.
+      return size == 0;
+    }
+    return std::all_of(first, first + size,
+                       [first](auto x) { return x == *first; });
+  };
+  const bool x_constant = is_constant(data1_start, ind1_size);
+  const bool y_constant = is_constant(data2_start, ind2_size);
+  if (x_constant || y_constant) {
+    return x_constant == y_constant ? 0 : 1;
+  }
+
   // Calculate the mean of ranks
   Out mean = (ndim + 1) / Out{2};
 

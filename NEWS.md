@@ -3,6 +3,9 @@
 * `k_occur()` now reports an error for `NA` neighbor indices, which could
   crash R. Use zero for missing neighbors. Fractional indices and fractional
   values of `k` are also rejected.
+* Sparse searches with `metric = "spearmanr"` now retain neighbors for
+  constant rows, including all-zero rows. The distance is zero when both
+  rows are constant and one when only one is constant.
 * `rnnd_knn()` and `rnnd_build()` can build Euclidean graphs faster on
   dense matrices with observations in rows. With the default tree
   initialization, refinement can skip pairs already compared in the
