@@ -47,8 +47,8 @@ nnd_knn(
 
 - k:
 
-  Number of nearest neighbors to return. Optional if `init` is
-  specified.
+  Number of nearest neighbors to return. With a supplied graph, the
+  default is the number of columns in its index matrix.
 
 - metric:
 
@@ -156,14 +156,14 @@ nnd_knn(
   - `"tree"` use the random projection tree method of Dasgupta and
     Freund (2008).
 
-  - a pre-calculated neighbor graph. A list containing:
+  - a matrix of neighbor indices or a list containing:
 
     - `idx` an `n` by `k` matrix containing the nearest neighbor
       indices.
 
     - `dist` (optional) an `n` by `k` matrix containing the nearest
       neighbor distances. If the input distances are omitted, they will
-      be calculated for you.'
+      be calculated for you.
 
   If `k` and `init` are specified as arguments to this function, and the
   number of neighbors provided in `init` is not equal to `k` then:
@@ -321,11 +321,11 @@ iris_nn <- nnd_knn(iris, k = 4, metric = "manhattan", n_threads = 1)
 
 # Use verbose flag to see information about progress
 iris_nn <- nnd_knn(iris, k = 4, metric = "euclidean", verbose = TRUE)
-#> 17:19:17 Using alt metric 'sqeuclidean' for 'euclidean'
-#> 17:19:17 Initializing neighbors using 'rand' method
-#> 17:19:17 Generating random k-nearest neighbor graph with k = 4
-#> 17:19:17 Running nearest neighbor descent for 7 iterations
-#> 17:19:17 Finished
+#> 07:13:35 Using alt metric 'sqeuclidean' for 'euclidean'
+#> 07:13:35 Initializing neighbors using 'rand' method
+#> 07:13:35 Generating random k-nearest neighbor graph with k = 4
+#> 07:13:35 Running nearest neighbor descent for 7 iterations
+#> 07:13:35 Finished
 
 # Nearest neighbor descent uses random initialization, but you can pass any
 # approximation using the init argument (as long as the metrics used to
@@ -335,11 +335,11 @@ iris_nn <- random_knn(iris, k = 4, metric = "euclidean")
 iris_nn <- nnd_knn(
   iris, init = iris_nn, metric = "euclidean", verbose = TRUE
 )
-#> 17:19:17 Using alt metric 'sqeuclidean' for 'euclidean'
-#> 17:19:17 Initializing from user-supplied graph
-#> 17:19:17 Applying metric correction to initial distances from 'euclidean' to 'sqeuclidean'
-#> 17:19:17 Running nearest neighbor descent for 7 iterations
-#> 17:19:17 Finished
+#> 07:13:35 Using alt metric 'sqeuclidean' for 'euclidean'
+#> 07:13:35 Initializing from user-supplied graph
+#> 07:13:35 Applying metric correction to initial distances from 'euclidean' to 'sqeuclidean'
+#> 07:13:35 Running nearest neighbor descent for 7 iterations
+#> 07:13:35 Finished
 
 # Number of iterations controls how much optimization is attempted. A smaller
 # value will run faster but give poorer results

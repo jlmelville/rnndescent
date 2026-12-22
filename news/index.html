@@ -58,6 +58,14 @@
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="development version" id="rnndescent-development-version">rnndescent (development version)<a class="anchor" aria-label="anchor" href="#rnndescent-development-version"></a></h2>
 <ul><li>
+<code><a href="../reference/k_occur.html">k_occur()</a></code> now reports an error for <code>NA</code> neighbor indices, which could crash R. Use zero for missing neighbors. Fractional indices and fractional values of <code>k</code> are also rejected.</li>
+<li>Sparse searches with <code>metric = "spearmanr"</code> now retain neighbors for constant rows, including all-zero rows. The distance is zero when both rows are constant and one when only one is constant.</li>
+<li>
+<code><a href="../reference/nnd_knn.html">nnd_knn()</a></code>, <code><a href="../reference/rnnd_knn.html">rnnd_knn()</a></code> and <code><a href="../reference/rnnd_build.html">rnnd_build()</a></code> now infer <code>k</code> from an initial index matrix when <code>k = NULL</code>. Supplied graphs now get the same checks on <code>k</code> as random and tree initialization.</li>
+<li>
+<code><a href="../reference/neighbor_overlap.html">neighbor_overlap()</a></code> checks that <code>k</code> fits both graphs and returns <code>NaN</code> for graphs with no rows. <code><a href="../reference/rnnd_build.html">rnnd_build()</a></code> and <code><a href="../reference/prepare_search_graph.html">prepare_search_graph()</a></code> reject invalid pruning controls before drawing random numbers.</li>
+<li>Serial graph searches, random filling of missing neighbors and graph pruning now check for user interrupts during long calls, including when <code>verbose = FALSE</code>.</li>
+<li>
 <code><a href="../reference/rnnd_knn.html">rnnd_knn()</a></code> and <code><a href="../reference/rnnd_build.html">rnnd_build()</a></code> can build Euclidean graphs faster on dense matrices with observations in rows. With the default tree initialization, refinement can skip pairs already compared in the same random projection tree leaf.</li>
 <li>Cosine distances now preserve the direction of very small and very large vectors when their coordinates fit in single precision but their squared lengths underflow or overflow. This fixes incorrect neighbors and missing distances for both dense and sparse data.</li>
 <li>Parallel <code><a href="../reference/rnnd_query.html">rnnd_query()</a></code> and <code><a href="../reference/rpf_knn_query.html">rpf_knn_query()</a></code> calls can search batches of queries faster by grouping tree searches across workers.</li>

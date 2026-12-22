@@ -52,7 +52,7 @@ rnnd_knn(
 - k:
 
   Number of neighbors per observation. Defaults to 30. With an initial
-  graph list, set `k = NULL` to use the number of columns in `init$idx`.
+  graph, set `k = NULL` to use the width of its index matrix.
 
 - metric:
 
@@ -161,10 +161,10 @@ rnnd_knn(
 
   How to initialize the training graph. The default, `"tree"`, finds
   candidate neighbors with a random projection forest using `margin`.
-  Use `"rand"` for random neighbors, or supply a graph list with an
-  `idx` matrix and optional `dist` matrix. Each row gives one
-  observation's neighbors in order of increasing distance. Supplied
-  distances use the requested `metric`. Omit `dist` to calculate them
+  Use `"rand"` for random neighbors, or supply an index matrix or a
+  graph list with an `idx` matrix and optional `dist` matrix. Each row
+  gives one observation's neighbors in increasing distance order.
+  Distances use the requested `metric`. Omit `dist` to calculate them
   from `data`. If the graph is wider than `k`, only the first `k`
   columns are used. If it is narrower, random neighbors fill the
   remaining slots.

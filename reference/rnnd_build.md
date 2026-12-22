@@ -58,9 +58,10 @@ rnnd_build(
 - k:
 
   Number of neighbors per observation in the training graph. Defaults
-  to 30. With an initial graph list, set `k = NULL` to use the number of
-  columns in `init$idx`. Choose a width close to the number of neighbors
-  you expect to retrieve. Each query can request a different `k`.
+  to 30. With a supplied graph, set `k = NULL` to use the number of
+  columns in its index matrix. Choose a width close to the number of
+  neighbors you expect to retrieve. Each query can request a different
+  `k`.
 
 - metric:
 
@@ -171,10 +172,10 @@ rnnd_build(
 
   How to initialize the training graph. The default, `"tree"`, finds
   candidate neighbors with a random projection forest using `margin`.
-  Use `"rand"` for random neighbors, or supply a graph list with an
-  `idx` matrix and optional `dist` matrix. Each row gives one
-  observation's neighbors in order of increasing distance. Supplied
-  distances use the requested `metric`. Omit `dist` to calculate them
+  Use `"rand"` for random neighbors, or supply an index matrix or a
+  graph list with an `idx` matrix and optional `dist` matrix. Each row
+  gives one observation's neighbors in increasing distance order.
+  Distances use the requested `metric`. Omit `dist` to calculate them
   from `data`. If the graph is wider than `k`, only the first `k`
   columns are used. If it is narrower, random neighbors fill the
   remaining slots.
@@ -272,7 +273,7 @@ rnnd_build(
   example, setting this to `1.5` will keep all the forward neighbors and
   then half as many of the reverse neighbors, although exactly which
   neighbors are retained is also dependent on any occlusion pruning that
-  occurs. Set this to `NULL` to skip this step.
+  occurs. Set this to `NULL` or `Inf` to skip this step.
 
 - diversify_prob:
 

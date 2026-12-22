@@ -2,6 +2,30 @@
 
 ## rnndescent (development version)
 
+- [`k_occur()`](https://jlmelville.github.io/rnndescent/reference/k_occur.md)
+  now reports an error for `NA` neighbor indices, which could crash R.
+  Use zero for missing neighbors. Fractional indices and fractional
+  values of `k` are also rejected.
+- Sparse searches with `metric = "spearmanr"` now retain neighbors for
+  constant rows, including all-zero rows. The distance is zero when both
+  rows are constant and one when only one is constant.
+- [`nnd_knn()`](https://jlmelville.github.io/rnndescent/reference/nnd_knn.md),
+  [`rnnd_knn()`](https://jlmelville.github.io/rnndescent/reference/rnnd_knn.md)
+  and
+  [`rnnd_build()`](https://jlmelville.github.io/rnndescent/reference/rnnd_build.md)
+  now infer `k` from an initial index matrix when `k = NULL`. Supplied
+  graphs now get the same checks on `k` as random and tree
+  initialization.
+- [`neighbor_overlap()`](https://jlmelville.github.io/rnndescent/reference/neighbor_overlap.md)
+  checks that `k` fits both graphs and returns `NaN` for graphs with no
+  rows.
+  [`rnnd_build()`](https://jlmelville.github.io/rnndescent/reference/rnnd_build.md)
+  and
+  [`prepare_search_graph()`](https://jlmelville.github.io/rnndescent/reference/prepare_search_graph.md)
+  reject invalid pruning controls before drawing random numbers.
+- Serial graph searches, random filling of missing neighbors and graph
+  pruning now check for user interrupts during long calls, including
+  when `verbose = FALSE`.
 - [`rnnd_knn()`](https://jlmelville.github.io/rnndescent/reference/rnnd_knn.md)
   and
   [`rnnd_build()`](https://jlmelville.github.io/rnndescent/reference/rnnd_build.md)

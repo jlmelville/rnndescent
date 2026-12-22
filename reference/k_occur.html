@@ -79,14 +79,13 @@ objects in a dataset.</p>
 
 
 <dl><dt id="arg-idx">idx<a class="anchor" aria-label="anchor" href="#arg-idx"></a></dt>
-<dd><p>integer matrix containing the nearest neighbor indices, integers
-labeled starting at 1. Note that the integer labels do <em>not</em> have to
-refer to the rows of <code>idx</code>, for example if the nearest neighbor result
-is from querying one set of objects with respect to another (for instance
-from running <code><a href="graph_knn_query.html">graph_knn_query()</a></code>). You may also pass a nearest
-neighbor graph object (e.g. the output of running <code><a href="nnd_knn.html">nnd_knn()</a></code>),
-and the indices will be extracted from it, or a sparse matrix in the same
-format as that returned by <code><a href="prepare_search_graph.html">prepare_search_graph()</a></code>.</p></dd>
+<dd><p>A matrix of neighbor indices or a graph containing an <code>idx</code>
+matrix, as returned by <code><a href="nnd_knn.html">nnd_knn()</a></code>. Indices must be whole numbers in
+R's integer range. Labels start at 1. Zero and negative values mark
+missing neighbors. Use 0 for a missing neighbor in place of <code>NA</code>.
+For query results such as those from <code><a href="graph_knn_query.html">graph_knn_query()</a></code>, labels refer
+to the reference data and can exceed the number of rows in <code>idx</code>.
+You can also supply a sparse graph from <code><a href="prepare_search_graph.html">prepare_search_graph()</a></code>.</p></dd>
 
 
 <dt id="arg-k">k<a class="anchor" aria-label="anchor" href="#arg-k"></a></dt>
@@ -99,7 +98,7 @@ used. Ignored if <code>idx</code> is sparse.</p></dd>
 <dd><p>logical indicating whether the label <code>i</code> in
 <code>idx</code> is considered to be a valid neighbor when found in row <code>i</code>.
 By default this is <code>TRUE</code>. This can be set to <code>FALSE</code> when the
-the labels in <code>idx</code> refer to the row indices of <code>idx</code>, as in the
+labels in <code>idx</code> refer to the row indices of <code>idx</code>, as in the
 case of results from <code><a href="nnd_knn.html">nnd_knn()</a></code>. In this case you may not want
 to consider the trivial case of an object being a neighbor of itself. In
 all other cases leave this set to <code>TRUE</code>.</p></dd>
@@ -107,9 +106,10 @@ all other cases leave this set to <code>TRUE</code>.</p></dd>
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
-    <p>a vector of length <code>max(idx)</code>, containing the number of times an
-object in <code>idx</code> was found in the nearest neighbor list of the objects
-represented by the row indices of <code>idx</code>.</p>
+    <p>A vector of counts, one per label up to the largest positive
+index in the entire matrix, even when counting only the first <code>k</code>
+columns. If there are no positive indices, the vector is empty.
+For a sparse graph, the vector has one count per column.</p>
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>

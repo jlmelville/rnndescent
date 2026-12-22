@@ -15,17 +15,15 @@ k_occur(idx, k = NULL, include_self = TRUE)
 
 - idx:
 
-  integer matrix containing the nearest neighbor indices, integers
-  labeled starting at 1. Note that the integer labels do *not* have to
-  refer to the rows of `idx`, for example if the nearest neighbor result
-  is from querying one set of objects with respect to another (for
-  instance from running
-  [`graph_knn_query()`](https://jlmelville.github.io/rnndescent/reference/graph_knn_query.md)).
-  You may also pass a nearest neighbor graph object (e.g. the output of
-  running
-  [`nnd_knn()`](https://jlmelville.github.io/rnndescent/reference/nnd_knn.md)),
-  and the indices will be extracted from it, or a sparse matrix in the
-  same format as that returned by
+  A matrix of neighbor indices or a graph containing an `idx` matrix, as
+  returned by
+  [`nnd_knn()`](https://jlmelville.github.io/rnndescent/reference/nnd_knn.md).
+  Indices must be whole numbers in R's integer range. Labels start at 1.
+  Zero and negative values mark missing neighbors. Use 0 for a missing
+  neighbor in place of `NA`. For query results such as those from
+  [`graph_knn_query()`](https://jlmelville.github.io/rnndescent/reference/graph_knn_query.md),
+  labels refer to the reference data and can exceed the number of rows
+  in `idx`. You can also supply a sparse graph from
   [`prepare_search_graph()`](https://jlmelville.github.io/rnndescent/reference/prepare_search_graph.md).
 
 - k:
@@ -38,8 +36,8 @@ k_occur(idx, k = NULL, include_self = TRUE)
 
   logical indicating whether the label `i` in `idx` is considered to be
   a valid neighbor when found in row `i`. By default this is `TRUE`.
-  This can be set to `FALSE` when the the labels in `idx` refer to the
-  row indices of `idx`, as in the case of results from
+  This can be set to `FALSE` when the labels in `idx` refer to the row
+  indices of `idx`, as in the case of results from
   [`nnd_knn()`](https://jlmelville.github.io/rnndescent/reference/nnd_knn.md).
   In this case you may not want to consider the trivial case of an
   object being a neighbor of itself. In all other cases leave this set
@@ -47,9 +45,10 @@ k_occur(idx, k = NULL, include_self = TRUE)
 
 ## Value
 
-a vector of length `max(idx)`, containing the number of times an object
-in `idx` was found in the nearest neighbor list of the objects
-represented by the row indices of `idx`.
+A vector of counts, one per label up to the largest positive index in
+the entire matrix, even when counting only the first `k` columns. If
+there are no positive indices, the vector is empty. For a sparse graph,
+the vector has one count per column.
 
 ## Details
 

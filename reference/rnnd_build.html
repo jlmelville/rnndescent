@@ -117,8 +117,8 @@ are not allowed.</p></dd>
 
 <dt id="arg-k">k<a class="anchor" aria-label="anchor" href="#arg-k"></a></dt>
 <dd><p>Number of neighbors per observation in the training graph.
-Defaults to 30. With an initial graph list, set <code>k = NULL</code> to use the
-number of columns in <code>init$idx</code>. Choose a width close to the number of
+Defaults to 30. With a supplied graph, set <code>k = NULL</code> to use the
+number of columns in its index matrix. Choose a width close to the number of
 neighbors you expect to retrieve. Each query can request a different <code>k</code>.</p></dd>
 
 
@@ -188,9 +188,9 @@ Set <code>use_alt_metric = FALSE</code> to use ordinary Jaccard for queries.</p>
 <dt id="arg-init">init<a class="anchor" aria-label="anchor" href="#arg-init"></a></dt>
 <dd><p>How to initialize the training graph. The default, <code>"tree"</code>,
 finds candidate neighbors with a random projection forest using <code>margin</code>.
-Use <code>"rand"</code> for random neighbors, or supply a graph list with an <code>idx</code>
-matrix and optional <code>dist</code> matrix. Each row gives one observation's
-neighbors in order of increasing distance. Supplied distances use the
+Use <code>"rand"</code> for random neighbors, or supply an index matrix or a graph
+list with an <code>idx</code> matrix and optional <code>dist</code> matrix. Each row gives one
+observation's neighbors in increasing distance order. Distances use the
 requested <code>metric</code>. Omit <code>dist</code> to calculate them from <code>data</code>.
 If the graph is wider than <code>k</code>, only the first <code>k</code> columns are used.
 If it is narrower, random neighbors fill the remaining slots.</p></dd>
@@ -289,7 +289,7 @@ the given fraction of reverse neighbors (if they exist). For example,
 setting this to <code>1.5</code> will keep all the forward neighbors and then
 half as many of the reverse neighbors, although exactly which neighbors are
 retained is also dependent on any occlusion pruning that occurs. Set this
-to <code>NULL</code> to skip this step.</p></dd>
+to <code>NULL</code> or <code>Inf</code> to skip this step.</p></dd>
 
 
 <dt id="arg-diversify-prob">diversify_prob<a class="anchor" aria-label="anchor" href="#arg-diversify-prob"></a></dt>
