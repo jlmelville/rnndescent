@@ -4,7 +4,7 @@
 \alias{k_occur}
 \title{Quantify hubness of a nearest neighbor graph}
 \usage{
-k_occur(idx, k = NULL, include_self = TRUE)
+k_occur(idx, k = NULL, include_self = TRUE, n_reference = NULL)
 }
 \arguments{
 \item{idx}{A matrix of neighbor indices or a graph containing an \code{idx}
@@ -26,12 +26,17 @@ labels in \code{idx} refer to the row indices of \code{idx}, as in the
 case of results from \code{\link[=nnd_knn]{nnd_knn()}}. In this case you may not want
 to consider the trivial case of an object being a neighbor of itself. In
 all other cases leave this set to \code{TRUE}.}
+
+\item{n_reference}{Number of reference observations. Supply this to include
+zero counts for observations beyond the largest neighbor index. It must be
+a nonnegative integer at least as large as every index in \code{idx}, even in
+columns beyond \code{k}. For a sparse graph it must equal the number of columns.}
 }
 \value{
-A vector of counts, one per label up to the largest positive
-index in the entire matrix, even when counting only the first \code{k}
-columns. If there are no positive indices, the vector is empty.
-For a sparse graph, the vector has one count per column.
+An integer vector with one count per reference observation.
+By default, its length is the largest positive index in the entire
+matrix, or zero if there are no positive indices. For a sparse graph,
+the length is always the number of columns.
 }
 \description{
 \code{k_occur} returns a vector of the k-occurrences of a nearest neighbor graph
@@ -53,6 +58,10 @@ detected in these approximate results, so calculating the k-occurrences for
 the output of nearest neighbor descent is a useful diagnostic step.
 }
 \examples{
+# Only items 1 and 3 appear among the neighbors of these two queries.
+idx <- rbind(c(1L, 3L), c(3L, 1L))
+which(k_occur(idx, n_reference = 5) == 0) # items 2, 4 and 5
+
 iris_nbrs <- brute_force_knn(iris, k = 15)
 iris_ko <- k_occur(iris_nbrs$idx)
 # items 42 and 107 are not in 15 nearest neighbors of any other members of

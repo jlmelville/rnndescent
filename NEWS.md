@@ -1,5 +1,7 @@
 # rnndescent (development version)
 
+* `k_occur()` now accepts `n_reference` to include zero counts for reference
+  observations beyond the largest neighbor index.
 * `brute_force_knn()`, `random_knn()` and their query counterparts now
   return `idx` as an integer matrix. Neighbor indices are still 1-based,
   with zero for missing neighbors.

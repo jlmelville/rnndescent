@@ -39,6 +39,26 @@ test_that("query neighbor occurrences count reference indices", {
   expect_equal(k_occur(qnbrs6$idx), c(6, 6, 6, 6))
 })
 
+test_that("an explicit reference size includes trailing zero counts", {
+  idx <- rbind(c(1L, 3L), c(3L, 0L))
+  expect_identical(k_occur(idx), c(1L, 0L, 2L))
+  expect_identical(k_occur(idx, n_reference = 5), c(1L, 0L, 2L, 0L, 0L))
+  expect_identical(
+    k_occur(list(idx = idx), k = 1, include_self = FALSE, n_reference = 5L),
+    c(0L, 0L, 1L, 0L, 0L)
+  )
+})
+
+test_that("empty queries and missing neighbors preserve the reference size", {
+  expect_identical(
+    k_occur(matrix(integer(), 0, 2), n_reference = 3),
+    integer(3)
+  )
+  missing <- matrix(c(-1, 0), nrow = 1)
+  expect_identical(k_occur(missing, n_reference = 3), integer(3))
+  expect_identical(k_occur(missing, n_reference = 0), integer())
+})
+
 test_that("k-occurrence of sparse graph", {
   rnbrs_sparse <- knn_to_sparse(rnbrs)
   expect_equal(k_occur(rnbrs_sparse), hub10)

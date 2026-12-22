@@ -36,8 +36,29 @@ test_that("k-occurrence keeps reference labels beyond the counted columns", {
   expect_identical(k_occur(matrix(integer(), 0, 2)), integer())
 })
 
+test_that("the reference size must cover every label, even outside k", {
+  idx <- matrix(c(1, 4), nrow = 1)
+  expect_error(k_occur(idx, k = 1, n_reference = 3), "n_reference.*4")
+  expect_identical(k_occur(idx, k = 1, n_reference = 4), c(1L, 0L, 0L, 0L))
+
+  for (n in list(-1, 1.5, NA, Inf, TRUE, "4", 4:5, .Machine$integer.max + 1)) {
+    expect_error(k_occur(idx, n_reference = n), "n_reference must be a single")
+  }
+})
+
+test_that("a sparse graph defines its reference size by column count", {
+  graph <- Matrix::sparseMatrix(i = 1:2, j = c(3L, 1L), x = 1, dims = c(2L, 5L))
+  expect_identical(
+    k_occur(graph, k = stop("k must not be evaluated"), n_reference = 5),
+    c(1L, 0L, 1L, 0L, 0L)
+  )
+  for (n in c(4, 6)) {
+    expect_error(k_occur(graph, n_reference = n), "n_reference.*columns")
+  }
+})
+
 test_that("native neighbor counts guard both matrix and vector bounds", {
-  # Only the native interface accepts a width and length independent of idx.
+  # The native interface must also guard against an undersized count vector.
   idx <- matrix(c(2L, 1L), ncol = 1)
   expect_error(rnn_reverse_nbr_size(idx, 2, 2), "neighbor columns")
   expect_error(rnn_reverse_nbr_size(idx, 1, NA_real_), "Invalid length")
