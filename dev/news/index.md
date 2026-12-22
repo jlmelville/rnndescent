@@ -2,6 +2,9 @@
 
 ## rnndescent (development version)
 
+- [`k_occur()`](https://jlmelville.github.io/rnndescent/dev/reference/k_occur.md)
+  now accepts `n_reference` to include zero counts for reference
+  observations beyond the largest neighbor index.
 - [`brute_force_knn()`](https://jlmelville.github.io/rnndescent/dev/reference/brute_force_knn.md),
   [`random_knn()`](https://jlmelville.github.io/rnndescent/dev/reference/random_knn.md)
   and their query counterparts now return `idx` as an integer matrix.

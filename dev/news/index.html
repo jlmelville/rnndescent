@@ -58,6 +58,8 @@
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="development version" id="rnndescent-development-version">rnndescent (development version)<a class="anchor" aria-label="anchor" href="#rnndescent-development-version"></a></h2>
 <ul><li>
+<code><a href="../reference/k_occur.html">k_occur()</a></code> now accepts <code>n_reference</code> to include zero counts for reference observations beyond the largest neighbor index.</li>
+<li>
 <code><a href="../reference/brute_force_knn.html">brute_force_knn()</a></code>, <code><a href="../reference/random_knn.html">random_knn()</a></code> and their query counterparts now return <code>idx</code> as an integer matrix. Neighbor indices are still 1-based, with zero for missing neighbors.</li>
 <li>Unknown metric errors now list the metrics available for dense or sparse data.</li>
 <li>

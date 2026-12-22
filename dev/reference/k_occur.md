@@ -8,7 +8,7 @@ neighbors of objects in a dataset.
 ## Usage
 
 ``` r
-k_occur(idx, k = NULL, include_self = TRUE)
+k_occur(idx, k = NULL, include_self = TRUE, n_reference = NULL)
 ```
 
 ## Arguments
@@ -43,12 +43,20 @@ k_occur(idx, k = NULL, include_self = TRUE)
   object being a neighbor of itself. In all other cases leave this set
   to `TRUE`.
 
+- n_reference:
+
+  Number of reference observations. Supply this to include zero counts
+  for observations beyond the largest neighbor index. It must be a
+  nonnegative integer at least as large as every index in `idx`, even in
+  columns beyond `k`. For a sparse graph it must equal the number of
+  columns.
+
 ## Value
 
-A vector of counts, one per label up to the largest positive index in
-the entire matrix, even when counting only the first `k` columns. If
-there are no positive indices, the vector is empty. For a sparse graph,
-the vector has one count per column.
+An integer vector with one count per reference observation. By default,
+its length is the largest positive index in the entire matrix, or zero
+if there are no positive indices. For a sparse graph, the length is
+always the number of columns.
 
 ## Details
 
@@ -80,6 +88,11 @@ on Artificial Intelligence Tools*, *28*(06), 1960002.
 ## Examples
 
 ``` r
+# Only items 1 and 3 appear among the neighbors of these two queries.
+idx <- rbind(c(1L, 3L), c(3L, 1L))
+which(k_occur(idx, n_reference = 5) == 0) # items 2, 4 and 5
+#> [1] 2 4 5
+
 iris_nbrs <- brute_force_knn(iris, k = 15)
 iris_ko <- k_occur(iris_nbrs$idx)
 # items 42 and 107 are not in 15 nearest neighbors of any other members of

@@ -71,7 +71,7 @@ objects in a dataset.</p>
 
     <div class="section level2">
     <h2 id="ref-usage">Usage<a class="anchor" aria-label="anchor" href="#ref-usage"></a></h2>
-    <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="fu">k_occur</span><span class="op">(</span><span class="va">idx</span>, k <span class="op">=</span> <span class="cn">NULL</span>, include_self <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></code></pre></div>
+    <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="fu">k_occur</span><span class="op">(</span><span class="va">idx</span>, k <span class="op">=</span> <span class="cn">NULL</span>, include_self <span class="op">=</span> <span class="cn">TRUE</span>, n_reference <span class="op">=</span> <span class="cn">NULL</span><span class="op">)</span></span></code></pre></div>
     </div>
 
     <div class="section level2">
@@ -103,13 +103,20 @@ case of results from <code><a href="nnd_knn.html">nnd_knn()</a></code>. In this 
 to consider the trivial case of an object being a neighbor of itself. In
 all other cases leave this set to <code>TRUE</code>.</p></dd>
 
+
+<dt id="arg-n-reference">n_reference<a class="anchor" aria-label="anchor" href="#arg-n-reference"></a></dt>
+<dd><p>Number of reference observations. Supply this to include
+zero counts for observations beyond the largest neighbor index. It must be
+a nonnegative integer at least as large as every index in <code>idx</code>, even in
+columns beyond <code>k</code>. For a sparse graph it must equal the number of columns.</p></dd>
+
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
-    <p>A vector of counts, one per label up to the largest positive
-index in the entire matrix, even when counting only the first <code>k</code>
-columns. If there are no positive indices, the vector is empty.
-For a sparse graph, the vector has one count per column.</p>
+    <p>An integer vector with one count per reference observation.
+By default, its length is the largest positive index in the entire
+matrix, or zero if there are no positive indices. For a sparse graph,
+the length is always the number of columns.</p>
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
@@ -138,7 +145,12 @@ The Influence of Hubness on NN-Descent.
 
     <div class="section level2">
     <h2 id="ref-examples">Examples<a class="anchor" aria-label="anchor" href="#ref-examples"></a></h2>
-    <div class="sourceCode"><pre class="sourceCode r"><code><span class="r-in"><span><span class="va">iris_nbrs</span> <span class="op">&lt;-</span> <span class="fu"><a href="brute_force_knn.html">brute_force_knn</a></span><span class="op">(</span><span class="va">iris</span>, k <span class="op">=</span> <span class="fl">15</span><span class="op">)</span></span></span>
+    <div class="sourceCode"><pre class="sourceCode r"><code><span class="r-in"><span><span class="co"># Only items 1 and 3 appear among the neighbors of these two queries.</span></span></span>
+<span class="r-in"><span><span class="va">idx</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/cbind.html" class="external-link">rbind</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">1L</span>, <span class="fl">3L</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">3L</span>, <span class="fl">1L</span><span class="op">)</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/base/which.html" class="external-link">which</a></span><span class="op">(</span><span class="fu">k_occur</span><span class="op">(</span><span class="va">idx</span>, n_reference <span class="op">=</span> <span class="fl">5</span><span class="op">)</span> <span class="op">==</span> <span class="fl">0</span><span class="op">)</span> <span class="co"># items 2, 4 and 5</span></span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [1] 2 4 5</span>
+<span class="r-in"><span></span></span>
+<span class="r-in"><span><span class="va">iris_nbrs</span> <span class="op">&lt;-</span> <span class="fu"><a href="brute_force_knn.html">brute_force_knn</a></span><span class="op">(</span><span class="va">iris</span>, k <span class="op">=</span> <span class="fl">15</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="va">iris_ko</span> <span class="op">&lt;-</span> <span class="fu">k_occur</span><span class="op">(</span><span class="va">iris_nbrs</span><span class="op">$</span><span class="va">idx</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="co"># items 42 and 107 are not in 15 nearest neighbors of any other members of</span></span></span>
 <span class="r-in"><span><span class="co"># iris</span></span></span>
