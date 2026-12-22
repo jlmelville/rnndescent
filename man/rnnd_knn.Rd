@@ -205,12 +205,19 @@ querying, to speed the graph construction and reduce the size and complexity
 of the return value.
 }
 \details{
-The process of k-nearest neighbor graph construction using Random Projection
-Forests (Dasgupta and Freund, 2008) for initialization and Nearest Neighbor
-Descent (Dong and co-workers, 2011) for refinement. If you are sure you will
-not want to query new data then compared to \code{\link[=rnnd_build]{rnnd_build()}} this function has
-the advantage of not storing the index, which can be very large.
+By default, Random Projection Forests (Dasgupta and Freund, 2008) provide
+the initial neighbors and Nearest Neighbor Descent (Dong and co-workers,
+2011) refines the graph. If you want to query new data, use \code{\link[=rnnd_build]{rnnd_build()}}
+to keep the search index as well.
 }
+\section{Precision and reproducibility}{
+
+Numeric coordinates and distances are stored in single precision during
+the search, so nearly equal distances can tie. Parallel neighbor descent
+can produce different graphs even with the same seed and thread count.
+For more reproducible results, set the seed and use \code{n_threads = 0}.
+}
+
 \examples{
 
 # Find 4 (approximate) nearest neighbors using Euclidean distance

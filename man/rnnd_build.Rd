@@ -260,11 +260,19 @@ defaults, then prepares the index for querying new data, for later use with
 functions in the package.
 }
 \details{
-The process of k-nearest neighbor graph construction using Random Projection
-Forests (Dasgupta and Freund, 2008) for initialization and Nearest Neighbor
-Descent (Dong and co-workers, 2011) for refinement. Index preparation, uses
+By default, Random Projection Forests (Dasgupta and Freund, 2008) provide
+the initial neighbors and Nearest Neighbor Descent (Dong and co-workers,
+2011) refines the graph. Index preparation uses
 the graph diversification method of Harwood and Drummond (2016).
 }
+\section{Precision and reproducibility}{
+
+Numeric coordinates and distances are stored in single precision during
+the search, so nearly equal distances can tie. Parallel neighbor descent
+can produce different graphs even with the same seed and thread count.
+For more reproducible results, set the seed and use \code{n_threads = 0}.
+}
+
 \examples{
 iris_even <- iris[seq_len(nrow(iris)) \%\% 2 == 0, ]
 iris_odd <- iris[seq_len(nrow(iris)) \%\% 2 == 1, ]

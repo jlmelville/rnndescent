@@ -6,15 +6,15 @@
 \alias{rnndescent-package}
 \title{rnndescent: Nearest Neighbor Descent Method for Approximate Nearest Neighbors}
 \description{
-The Nearest Neighbor Descent method for finding approximate nearest neighbors by Dong and co-workers (2010) \doi{10.1145/1963405.1963487}. Based on the 'Python' package 'PyNNDescent' \url{https://github.com/lmcinnes/pynndescent}.
+The Nearest Neighbor Descent method for finding approximate nearest neighbors by Dong and co-workers (2011) \doi{10.1145/1963405.1963487}. Based on the 'Python' package 'PyNNDescent' \url{https://github.com/lmcinnes/pynndescent}.
 }
 \details{
 The rnndescent package provides functions to create approximate nearest
-neighbors using the Nearest Neighbor Descent (Dong and co-workers, 2010) and
-Random Partition Tree (Dasgupta and Freund, 2008) methods. In comparison to
+neighbors using the Nearest Neighbor Descent (Dong and co-workers, 2011) and
+Random Projection Tree (Dasgupta and Freund, 2008) methods. In comparison to
 other packages, it offers more metrics and can be used with sparse matrices.
 For querying new data, it uses graph diversification methods (Harwood and
-Drummond, 2016) and back-tracking (Iwasakai and Miyazaki, 2018) to improve
+Drummond, 2016) and back-tracking (Iwasaki and Miyazaki, 2018) to improve
 the search performance. The package also provides functions to diagnose
 hubness in nearest neighbor results (Radovanovic and co-workers, 2010).
 
@@ -38,8 +38,8 @@ useful defaults:
 \item Query new neighbors (or refine an existing knn graph): \code{\link[=rnnd_query]{rnnd_query()}}.
 }
 
-Some diagnostic and helper functions to help explore the the structure of the
-graphs and how well the approximation is working:
+Use these functions to explore the structure of the graphs and check the
+accuracy of the approximation.
 \itemize{
 \item Find exact nearest neighbors: \code{\link[=brute_force_knn]{brute_force_knn()}},
 \code{\link[=brute_force_knn_query]{brute_force_knn_query()}}.

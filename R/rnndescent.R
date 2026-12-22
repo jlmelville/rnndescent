@@ -7,9 +7,9 @@
 #' [rnnd_query()]. For more control over the process, please see the other
 #' functions in the package.
 #'
-#' The process of k-nearest neighbor graph construction using Random Projection
-#' Forests (Dasgupta and Freund, 2008) for initialization and Nearest Neighbor
-#' Descent (Dong and co-workers, 2011) for refinement. Index preparation, uses
+#' By default, Random Projection Forests (Dasgupta and Freund, 2008) provide
+#' the initial neighbors and Nearest Neighbor Descent (Dong and co-workers,
+#' 2011) refines the graph. Index preparation uses
 #' the graph diversification method of Harwood and Drummond (2016).
 #'
 #' @param data Matrix of `n` items to generate neighbors for, with observations
@@ -141,6 +141,11 @@
 #'   The index includes the reference data and can be saved with
 #'   [base::saveRDS()] and restored with [base::readRDS()]. If you only
 #'   need it for queries, you can remove `graph` before saving it.
+#' @section Precision and reproducibility:
+#' Numeric coordinates and distances are stored in single precision during
+#' the search, so nearly equal distances can tie. Parallel neighbor descent
+#' can produce different graphs even with the same seed and thread count.
+#' For more reproducible results, set the seed and use `n_threads = 0`.
 #' @seealso [rnnd_query()], [rnnd_prepare()]
 #' @examples
 #' iris_even <- iris[seq_len(nrow(iris)) %% 2 == 0, ]
@@ -561,8 +566,7 @@ query_prepared_index <- function(
 #'   internally, so if your data columns are `logical` and intended to be used
 #'   with the specialized binary `metric`s, you should convert it to a logical
 #'   matrix first (otherwise you will get the slower dense numerical version).
-#'   Sparse and non-sparse data cannot be mixed, so if the data used to build
-#'   index was sparse, the `query` data must also be sparse. and vice versa.
+#'   The reference and query data must both be sparse or both be dense.
 #'   Numeric feature values must be finite: `NA`, `NaN`, `Inf` and `-Inf`
 #'   are not allowed.
 #' @param k Number of nearest neighbors to return.
@@ -584,13 +588,23 @@ query_prepared_index <- function(
 #' @return A neighbor graph with two matrices and one row per query.
 #'  * `idx` contains the 1-based indices of the neighbors in the reference data.
 #'  * `dist` contains their distances in the requested metric.
-#' @seealso [rnnd_prepare()]
+#' @details
+#' To estimate recall, run [brute_force_knn_query()] on a sample of your
+#' queries using the full reference data, the same metric and the same `k`.
+#' Compare the two results for those queries with [neighbor_overlap()].
+#' Both searches use single precision internally. If several neighbors tie
+#' for the last place, the two searches can return different neighbors at
+#' the same distance.
+#' @seealso [rnnd_prepare()] and the
+#'   [Fashion MNIST example](https://jlmelville.github.io/rnndescent/articles/fmnist-example.html#neighbor-search).
 #' @examples
 #' iris_even <- iris[seq_len(nrow(iris)) %% 2 == 0, ]
 #' iris_odd <- iris[seq_len(nrow(iris)) %% 2 == 1, ]
 #'
 #' iris_even_index <- rnnd_build(iris_even, k = 4)
 #' iris_odd_nbrs <- rnnd_query(index = iris_even_index, query = iris_odd, k = 4)
+#' exact <- brute_force_knn_query(iris_odd, iris_even, k = 4)
+#' neighbor_overlap(iris_odd_nbrs, exact)
 #'
 #' @references
 #' Harwood, B., & Drummond, T. (2016).
@@ -720,13 +734,13 @@ can_validate_reference_on_copy <- function(reference, metric, init) {
 #' querying, to speed the graph construction and reduce the size and complexity
 #' of the return value.
 #'
-#' The process of k-nearest neighbor graph construction using Random Projection
-#' Forests (Dasgupta and Freund, 2008) for initialization and Nearest Neighbor
-#' Descent (Dong and co-workers, 2011) for refinement. If you are sure you will
-#' not want to query new data then compared to [rnnd_build()] this function has
-#' the advantage of not storing the index, which can be very large.
+#' By default, Random Projection Forests (Dasgupta and Freund, 2008) provide
+#' the initial neighbors and Nearest Neighbor Descent (Dong and co-workers,
+#' 2011) refines the graph. If you want to query new data, use [rnnd_build()]
+#' to keep the search index as well.
 #'
 #' @inheritParams rnnd_build
+#' @inheritSection rnnd_build Precision and reproducibility
 #' @param k Number of neighbors per observation. Defaults to 30. With an
 #'   initial graph, set `k = NULL` to use the width of its index matrix.
 #' @param use_alt_metric If `TRUE`, use alternative scores such as squared

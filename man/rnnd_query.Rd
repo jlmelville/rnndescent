@@ -32,8 +32,7 @@ format. Dataframes will be converted to \code{numerical} matrix format
 internally, so if your data columns are \code{logical} and intended to be used
 with the specialized binary \code{metric}s, you should convert it to a logical
 matrix first (otherwise you will get the slower dense numerical version).
-Sparse and non-sparse data cannot be mixed, so if the data used to build
-index was sparse, the \code{query} data must also be sparse. and vice versa.
+The reference and query data must both be sparse or both be dense.
 Numeric feature values must be finite: \code{NA}, \code{NaN}, \code{Inf} and \code{-Inf}
 are not allowed.}
 
@@ -88,12 +87,22 @@ Iwasaki and Miyazaki (2018). For further control over the search effort, the
 total number of distance calculations can also be bounded, similar to the
 method of Harwood and Drummond (2016).
 }
+\details{
+To estimate recall, run \code{\link[=brute_force_knn_query]{brute_force_knn_query()}} on a sample of your
+queries using the full reference data, the same metric and the same \code{k}.
+Compare the two results for those queries with \code{\link[=neighbor_overlap]{neighbor_overlap()}}.
+Both searches use single precision internally. If several neighbors tie
+for the last place, the two searches can return different neighbors at
+the same distance.
+}
 \examples{
 iris_even <- iris[seq_len(nrow(iris)) \%\% 2 == 0, ]
 iris_odd <- iris[seq_len(nrow(iris)) \%\% 2 == 1, ]
 
 iris_even_index <- rnnd_build(iris_even, k = 4)
 iris_odd_nbrs <- rnnd_query(index = iris_even_index, query = iris_odd, k = 4)
+exact <- brute_force_knn_query(iris_odd, iris_even, k = 4)
+neighbor_overlap(iris_odd_nbrs, exact)
 
 }
 \references{
@@ -110,5 +119,6 @@ search in high-dimensional data.
 \url{https://arxiv.org/abs/1810.07355}
 }
 \seealso{
-\code{\link[=rnnd_prepare]{rnnd_prepare()}}
+\code{\link[=rnnd_prepare]{rnnd_prepare()}} and the
+\href{https://jlmelville.github.io/rnndescent/articles/fmnist-example.html#neighbor-search}{Fashion MNIST example}.
 }

@@ -59,7 +59,7 @@ void add_graph(NeighborHeap &heap, const IntegerMatrix &nn_idx,
 List rnn_merge_nn_all(const List &nn_graphs, bool is_query,
                       std::size_t n_threads, bool verbose) {
   if (verbose) {
-    tsmessage() << "Merging graphs";
+    tsmessage() << "Merging graphs\n";
   }
 
   const auto n_graphs = nn_graphs.size();

@@ -1,0 +1,10 @@
+The following installed headers include their own copyright and license
+notices.
+
+include/dqsample.h
+    Adapted from dqrng. Copyright 2019 James Melville.
+    GNU Affero General Public License, version 3 or later.
+
+include/pforr.h
+    Adapted from RcppParallel. Copyright 2020 James Melville.
+    GNU General Public License, version 2 or later.

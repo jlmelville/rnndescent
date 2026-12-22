@@ -8,11 +8,11 @@
 #' @details
 #'
 #' The rnndescent package provides functions to create approximate nearest
-#' neighbors using the Nearest Neighbor Descent (Dong and co-workers, 2010) and
-#' Random Partition Tree (Dasgupta and Freund, 2008) methods. In comparison to
+#' neighbors using the Nearest Neighbor Descent (Dong and co-workers, 2011) and
+#' Random Projection Tree (Dasgupta and Freund, 2008) methods. In comparison to
 #' other packages, it offers more metrics and can be used with sparse matrices.
 #' For querying new data, it uses graph diversification methods (Harwood and
-#' Drummond, 2016) and back-tracking (Iwasakai and Miyazaki, 2018) to improve
+#' Drummond, 2016) and back-tracking (Iwasaki and Miyazaki, 2018) to improve
 #' the search performance. The package also provides functions to diagnose
 #' hubness in nearest neighbor results (Radovanovic and co-workers, 2010).
 #'
@@ -34,8 +34,8 @@
 #'   * Create a search index and query new neighbors: [rnnd_build()].
 #'   * Query new neighbors (or refine an existing knn graph): [rnnd_query()].
 #'
-#' Some diagnostic and helper functions to help explore the the structure of the
-#' graphs and how well the approximation is working:
+#' Use these functions to explore the structure of the graphs and check the
+#' accuracy of the approximation.
 #'
 #'   * Find exact nearest neighbors: [brute_force_knn()],
 #'     [brute_force_knn_query()].
