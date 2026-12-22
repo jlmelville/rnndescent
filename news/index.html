@@ -60,6 +60,7 @@
 <ul><li>
 <code><a href="../reference/k_occur.html">k_occur()</a></code> now reports an error for <code>NA</code> neighbor indices, which could crash R. Use zero for missing neighbors. Fractional indices and fractional values of <code>k</code> are also rejected.</li>
 <li>Sparse searches with <code>metric = "spearmanr"</code> now retain neighbors for constant rows, including all-zero rows. The distance is zero when both rows are constant and one when only one is constant.</li>
+<li>Dense Spearman searches now give a distance of exactly one between a constant row and a varying row, even with thousands of features. This can change which tied neighbors are returned. Rebuild affected indexes to update their stored graphs and search trees.</li>
 <li>
 <code><a href="../reference/nnd_knn.html">nnd_knn()</a></code>, <code><a href="../reference/rnnd_knn.html">rnnd_knn()</a></code> and <code><a href="../reference/rnnd_build.html">rnnd_build()</a></code> now infer <code>k</code> from an initial index matrix when <code>k = NULL</code>. Supplied graphs now get the same checks on <code>k</code> as random and tree initialization.</li>
 <li>

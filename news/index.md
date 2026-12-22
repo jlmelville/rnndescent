@@ -9,6 +9,10 @@
 - Sparse searches with `metric = "spearmanr"` now retain neighbors for
   constant rows, including all-zero rows. The distance is zero when both
   rows are constant and one when only one is constant.
+- Dense Spearman searches now give a distance of exactly one between a
+  constant row and a varying row, even with thousands of features. This
+  can change which tied neighbors are returned. Rebuild affected indexes
+  to update their stored graphs and search trees.
 - [`nnd_knn()`](https://jlmelville.github.io/rnndescent/reference/nnd_knn.md),
   [`rnnd_knn()`](https://jlmelville.github.io/rnndescent/reference/rnnd_knn.md)
   and
