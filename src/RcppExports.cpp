@@ -112,14 +112,14 @@ BEGIN_RCPP
 END_RCPP
 }
 // rnn_reverse_nbr_size
-IntegerVector rnn_reverse_nbr_size(const IntegerMatrix& nn_idx, std::size_t nnbrs, std::size_t len, bool include_self);
+IntegerVector rnn_reverse_nbr_size(const IntegerMatrix& nn_idx, double nnbrs, double len, bool include_self);
 RcppExport SEXP _rnndescent_rnn_reverse_nbr_size(SEXP nn_idxSEXP, SEXP nnbrsSEXP, SEXP lenSEXP, SEXP include_selfSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::RNGScope rcpp_rngScope_gen;
     Rcpp::traits::input_parameter< const IntegerMatrix& >::type nn_idx(nn_idxSEXP);
-    Rcpp::traits::input_parameter< std::size_t >::type nnbrs(nnbrsSEXP);
-    Rcpp::traits::input_parameter< std::size_t >::type len(lenSEXP);
+    Rcpp::traits::input_parameter< double >::type nnbrs(nnbrsSEXP);
+    Rcpp::traits::input_parameter< double >::type len(lenSEXP);
     Rcpp::traits::input_parameter< bool >::type include_self(include_selfSEXP);
     rcpp_result_gen = Rcpp::wrap(rnn_reverse_nbr_size(nn_idx, nnbrs, len, include_self));
     return rcpp_result_gen;

@@ -1,5 +1,8 @@
 # rnndescent (development version)
 
+* `k_occur()` now reports an error for `NA` neighbor indices, which could
+  crash R. Use zero for missing neighbors. Fractional indices and fractional
+  values of `k` are also rejected.
 * `rnnd_knn()` and `rnnd_build()` can build Euclidean graphs faster on
   dense matrices with observations in rows. With the default tree
   initialization, refinement can skip pairs already compared in the

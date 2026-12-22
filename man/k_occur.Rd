@@ -7,14 +7,13 @@
 k_occur(idx, k = NULL, include_self = TRUE)
 }
 \arguments{
-\item{idx}{integer matrix containing the nearest neighbor indices, integers
-labeled starting at 1. Note that the integer labels do \emph{not} have to
-refer to the rows of \code{idx}, for example if the nearest neighbor result
-is from querying one set of objects with respect to another (for instance
-from running \code{\link[=graph_knn_query]{graph_knn_query()}}). You may also pass a nearest
-neighbor graph object (e.g. the output of running \code{\link[=nnd_knn]{nnd_knn()}}),
-and the indices will be extracted from it, or a sparse matrix in the same
-format as that returned by \code{\link[=prepare_search_graph]{prepare_search_graph()}}.}
+\item{idx}{A matrix of neighbor indices or a graph containing an \code{idx}
+matrix, as returned by \code{\link[=nnd_knn]{nnd_knn()}}. Indices must be whole numbers in
+R's integer range. Labels start at 1. Zero and negative values mark
+missing neighbors. Use 0 for a missing neighbor in place of \code{NA}.
+For query results such as those from \code{\link[=graph_knn_query]{graph_knn_query()}}, labels refer
+to the reference data and can exceed the number of rows in \code{idx}.
+You can also supply a sparse graph from \code{\link[=prepare_search_graph]{prepare_search_graph()}}.}
 
 \item{k}{The number of closest neighbors to use. Must be between 1 and the
 number of columns in \code{idx}. By default, all columns of \code{idx} are
@@ -23,15 +22,16 @@ used. Ignored if \code{idx} is sparse.}
 \item{include_self}{logical indicating whether the label \code{i} in
 \code{idx} is considered to be a valid neighbor when found in row \code{i}.
 By default this is \code{TRUE}. This can be set to \code{FALSE} when the
-the labels in \code{idx} refer to the row indices of \code{idx}, as in the
+labels in \code{idx} refer to the row indices of \code{idx}, as in the
 case of results from \code{\link[=nnd_knn]{nnd_knn()}}. In this case you may not want
 to consider the trivial case of an object being a neighbor of itself. In
 all other cases leave this set to \code{TRUE}.}
 }
 \value{
-a vector of length \code{max(idx)}, containing the number of times an
-object in \code{idx} was found in the nearest neighbor list of the objects
-represented by the row indices of \code{idx}.
+A vector of counts, one per label up to the largest positive
+index in the entire matrix, even when counting only the first \code{k}
+columns. If there are no positive indices, the vector is empty.
+For a sparse graph, the vector has one count per column.
 }
 \description{
 \code{k_occur} returns a vector of the k-occurrences of a nearest neighbor graph

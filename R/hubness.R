@@ -19,27 +19,27 @@
 #' detected in these approximate results, so calculating the k-occurrences for
 #' the output of nearest neighbor descent is a useful diagnostic step.
 #'
-#' @param idx integer matrix containing the nearest neighbor indices, integers
-#'   labeled starting at 1. Note that the integer labels do *not* have to
-#'   refer to the rows of `idx`, for example if the nearest neighbor result
-#'   is from querying one set of objects with respect to another (for instance
-#'   from running [graph_knn_query()]). You may also pass a nearest
-#'   neighbor graph object (e.g. the output of running [nnd_knn()]),
-#'   and the indices will be extracted from it, or a sparse matrix in the same
-#'   format as that returned by [prepare_search_graph()].
+#' @param idx A matrix of neighbor indices or a graph containing an `idx`
+#'   matrix, as returned by [nnd_knn()]. Indices must be whole numbers in
+#'   R's integer range. Labels start at 1. Zero and negative values mark
+#'   missing neighbors. Use 0 for a missing neighbor in place of `NA`.
+#'   For query results such as those from [graph_knn_query()], labels refer
+#'   to the reference data and can exceed the number of rows in `idx`.
+#'   You can also supply a sparse graph from [prepare_search_graph()].
 #' @param k The number of closest neighbors to use. Must be between 1 and the
 #'   number of columns in `idx`. By default, all columns of `idx` are
 #'   used. Ignored if `idx` is sparse.
 #' @param include_self logical indicating whether the label `i` in
 #'   `idx` is considered to be a valid neighbor when found in row `i`.
 #'   By default this is `TRUE`. This can be set to `FALSE` when the
-#'   the labels in `idx` refer to the row indices of `idx`, as in the
+#'   labels in `idx` refer to the row indices of `idx`, as in the
 #'   case of results from [nnd_knn()]. In this case you may not want
 #'   to consider the trivial case of an object being a neighbor of itself. In
 #'   all other cases leave this set to `TRUE`.
-#' @return a vector of length `max(idx)`, containing the number of times an
-#'   object in `idx` was found in the nearest neighbor list of the objects
-#'   represented by the row indices of `idx`.
+#' @return A vector of counts, one per label up to the largest positive
+#'   index in the entire matrix, even when counting only the first `k`
+#'   columns. If there are no positive indices, the vector is empty.
+#'   For a sparse graph, the vector has one count per column.
 #' @examples
 #' iris_nbrs <- brute_force_knn(iris, k = 15)
 #' iris_ko <- k_occur(iris_nbrs$idx)
@@ -82,15 +82,13 @@ k_occur <- function(idx, k = NULL, include_self = TRUE) {
   if (is.null(k)) {
     k <- ncol(idx)
   }
-  nc <- ncol(idx)
-  valid_k <- k >= 1
-  if (!(is.logical(valid_k) && !anyNA(valid_k) && all(valid_k))) {
-    stop("'k' must be at least 1")
+  k <- check_count(k, "k", max = ncol(idx))
+  if (!is.numeric(idx)) {
+    stop("'idx' must contain numeric neighbor indices")
   }
-  valid_k <- k <= nc
-  if (!(is.logical(valid_k) && !anyNA(valid_k) && all(valid_k))) {
-    stop("'k' must not exceed the number of neighbor columns")
+  if (anyNA(idx)) {
+    stop("Neighbor indices must not be NA; use 0 for missing entries")
   }
-  len <- max(idx)
-  rnn_reverse_nbr_size(idx, k, len, include_self)
+  check_graph_indices(idx, "Neighbor graph")
+  rnn_reverse_nbr_size(idx, k, max(0L, idx), include_self)
 }

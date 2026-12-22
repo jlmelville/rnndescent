@@ -178,16 +178,15 @@ check_graph_matrices <- function(idx, dist) {
   }
 }
 
-# Existing callers check NA, missing entries and reference bounds first.
+# Callers check NA and decide which labels count as missing neighbors.
 check_graph_indices <- function(idx, graph_name) {
   if (
     !is.integer(idx) &&
-      !all(is.finite(idx) & idx == floor(idx) & idx <= .Machine$integer.max)
+      !all(abs(idx) <= .Machine$integer.max & idx == floor(idx))
   ) {
     stop(
       graph_name,
-      " indices must be finite whole numbers no greater than ",
-      .Machine$integer.max
+      " indices must be finite whole numbers in R's integer range"
     )
   }
 }
