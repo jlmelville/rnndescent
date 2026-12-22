@@ -2,6 +2,12 @@
 
 ## rnndescent (development version)
 
+- [`brute_force_knn()`](https://jlmelville.github.io/rnndescent/dev/reference/brute_force_knn.md),
+  [`random_knn()`](https://jlmelville.github.io/rnndescent/dev/reference/random_knn.md)
+  and their query counterparts now return `idx` as an integer matrix.
+  Neighbor indices are still 1-based, with zero for missing neighbors.
+- Unknown metric errors now list the metrics available for dense or
+  sparse data.
 - [`k_occur()`](https://jlmelville.github.io/rnndescent/dev/reference/k_occur.md)
   now reports an error for `NA` neighbor indices, which could crash R.
   Use zero for missing neighbors. Fractional indices and fractional

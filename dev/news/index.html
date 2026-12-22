@@ -58,6 +58,9 @@
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="development version" id="rnndescent-development-version">rnndescent (development version)<a class="anchor" aria-label="anchor" href="#rnndescent-development-version"></a></h2>
 <ul><li>
+<code><a href="../reference/brute_force_knn.html">brute_force_knn()</a></code>, <code><a href="../reference/random_knn.html">random_knn()</a></code> and their query counterparts now return <code>idx</code> as an integer matrix. Neighbor indices are still 1-based, with zero for missing neighbors.</li>
+<li>Unknown metric errors now list the metrics available for dense or sparse data.</li>
+<li>
 <code><a href="../reference/k_occur.html">k_occur()</a></code> now reports an error for <code>NA</code> neighbor indices, which could crash R. Use zero for missing neighbors. Fractional indices and fractional values of <code>k</code> are also rejected.</li>
 <li>Sparse searches with <code>metric = "spearmanr"</code> now retain neighbors for constant rows, including all-zero rows. The distance is zero when both rows are constant and one when only one is constant.</li>
 <li>Dense Spearman searches now give a distance of exactly one between a constant row and a varying row, even with thousands of features. This can change which tied neighbors are returned. Rebuild affected indexes to update their stored graphs and search trees.</li>

@@ -194,7 +194,8 @@ random_knn_query(
 
 an approximate nearest neighbor graph as a list containing:
 
-- `idx` an n by k matrix containing the nearest neighbor indices.
+- `idx` an n by k integer matrix of 1-based neighbor indices in
+  `reference`.
 
 - `dist` an n by k matrix containing the nearest neighbor distances.
 
@@ -214,9 +215,9 @@ iris_query_random_nbrs <- random_knn_query(iris_query,
   reference = iris_ref,
   k = 4, metric = "euclidean", verbose = TRUE
 )
-#> 13:10:53 Using alt metric 'sqeuclidean' for 'euclidean'
-#> 13:10:53 Generating random k-nearest neighbor graph from reference with k = 4
-#> 13:10:53 Finished
+#> 19:26:30 Using alt metric 'sqeuclidean' for 'euclidean'
+#> 19:26:30 Generating random k-nearest neighbor graph from reference with k = 4
+#> 19:26:30 Finished
 
 # Manhattan (l1) distance
 iris_query_random_nbrs <- random_knn_query(iris_query,

@@ -165,7 +165,7 @@ brute_force_knn(
 
 the nearest neighbor graph as a list containing:
 
-- `idx` an n by k matrix containing the nearest neighbor indices.
+- `idx` an n by k integer matrix of 1-based neighbor indices.
 
 - `dist` an n by k matrix containing the nearest neighbor distances.
 
@@ -192,7 +192,7 @@ iris_nn <- brute_force_knn(iris, k = 4, metric = "manhattan", n_threads = 1)
 
 # Use verbose flag to see information about progress
 iris_nn <- brute_force_knn(iris, k = 4, metric = "euclidean", verbose = TRUE)
-#> 13:10:50 Using alt metric 'sqeuclidean' for 'euclidean'
-#> 13:10:50 Calculating brute force k-nearest neighbors with k = 4
-#> 13:10:50 Finished
+#> 19:26:27 Using alt metric 'sqeuclidean' for 'euclidean'
+#> 19:26:27 Calculating brute force k-nearest neighbors with k = 4
+#> 19:26:27 Finished
 ```

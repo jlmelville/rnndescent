@@ -184,7 +184,7 @@ brute_force_knn_query(
 
 the nearest neighbor graph as a list containing:
 
-- `idx` an n by k matrix containing the nearest neighbor indices in
+- `idx` an n by k integer matrix of 1-based neighbor indices in
   `reference`.
 
 - `dist` an n by k matrix containing the nearest neighbor distances to
@@ -213,9 +213,9 @@ iris_query_nn <- brute_force_knn_query(iris_query,
   reference = iris_ref,
   k = 4, metric = "euclidean", verbose = TRUE
 )
-#> 13:10:51 Using alt metric 'sqeuclidean' for 'euclidean'
-#> 13:10:51 Calculating brute force k-nearest neighbors from reference with k = 4
-#> 13:10:51 Finished
+#> 19:26:28 Using alt metric 'sqeuclidean' for 'euclidean'
+#> 19:26:28 Calculating brute force k-nearest neighbors from reference with k = 4
+#> 19:26:28 Finished
 
 # Manhattan (l1) distance
 iris_query_nn <- brute_force_knn_query(iris_query,
