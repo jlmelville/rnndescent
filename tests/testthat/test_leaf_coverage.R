@@ -23,3 +23,20 @@ test_that("serial Euclidean refinement preserves neighbors and random draws", {
     expect_identical(run(x, "R", trees), run(t(x), "C", trees))
   }
 })
+
+test_that("parallel refinement keeps self matches after filtering leaf pairs", {
+  # One leaf covers every distinct pair. Only self matches need scoring.
+  x <- matrix(as.double(seq_len(33)), ncol = 1)
+  graph <- rnnd_knn(
+    x,
+    k = 5,
+    n_trees = 1,
+    leaf_size = nrow(x),
+    max_candidates = nrow(x),
+    n_iters = 1,
+    n_threads = 2
+  )
+
+  expect_equal(graph$idx[, 1], seq_len(nrow(x)))
+  expect_equal(graph$dist[, 1], rep(0, nrow(x)))
+})

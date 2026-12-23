@@ -29,7 +29,9 @@
 * `rnnd_knn()` and `rnnd_build()` can build Euclidean graphs faster on
   dense matrices with observations in rows. With the default tree
   initialization, refinement can skip pairs already compared in the
-  same random projection tree leaf.
+  same random projection tree leaf. With multiple threads, refinement
+  can run faster by filtering out these pairs before computing distances
+  in batches.
 * Cosine distances now preserve the direction of very small and very
   large vectors when their coordinates fit in single precision but their
   squared lengths underflow or overflow. This fixes incorrect neighbors

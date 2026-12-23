@@ -142,10 +142,12 @@ public:
     auto score = [&](std::size_t begin, std::size_t end) {
       queues.collect(graph, begin, end, n_threads, executor,
                      [&](std::size_t from, std::size_t to, auto enqueue) {
+                       // Keep scoring scratch private to this range.
+                       auto local_score = score_anchor;
                        tdoann::ParallelLocalJoin<Out, Idx>::visit_candidates(
                            fresh, old, fresh.n_nbrs, from, to,
                            [&](std::size_t, Idx p, auto visit) {
-                             score_anchor(p, visit, [&](Idx q, Out score) {
+                             local_score(p, visit, [&](Idx q, Out score) {
                                enqueue(p, q, score);
                              });
                            });

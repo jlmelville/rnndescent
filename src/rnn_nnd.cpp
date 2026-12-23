@@ -24,6 +24,7 @@
 #include <cstdint>
 #include <memory>
 #include <string>
+#include <vector>
 
 #include <Rcpp.h>
 
@@ -152,17 +153,30 @@ List refine_from_heap(
         rnndescent::DirectJoin<Out, Idx, decltype(score)> join(score, window);
         build(join);
       };
+      auto score_batch = [&](Idx p, auto visit, auto emit) {
+        rnndescent::score_candidates(
+            kernel, distance, p, visit, [](Idx) { return false; }, emit);
+      };
       if (kernel.evaluate && coverage) {
-        direct([&](Idx p, auto visit, auto emit) {
-          rnndescent::score_candidates(
-              kernel, distance, p, visit,
-              [&](Idx q) { return coverage->compared(p, q); }, emit);
+        direct([&, targets = std::vector<Idx>{}](Idx p, auto visit,
+                                                 auto emit) mutable {
+          // Each anchor visits at most one fresh row and one old row.
+          // Compact in visit order to preserve batches and the scalar tail.
+          targets.resize(2 * max_candidates);
+          std::size_t count = 0;
+          visit([&](Idx q) {
+            targets[count] = q;
+            count += !coverage->compared(p, q);
+          });
+          auto uncovered = [&](auto send) {
+            for (std::size_t i = 0; i < count; ++i) {
+              send(targets[i]);
+            }
+          };
+          score_batch(p, uncovered, emit);
         });
       } else if (kernel.evaluate) {
-        direct([&](Idx p, auto visit, auto emit) {
-          rnndescent::score_candidates(
-              kernel, distance, p, visit, [](Idx) { return false; }, emit);
-        });
+        direct(score_batch);
       } else {
         direct([&](Idx p, auto visit, auto emit) {
           visit([&](Idx q) { emit(q, distance.calculate(p, q)); });
