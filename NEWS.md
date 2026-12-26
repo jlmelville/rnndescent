@@ -1,5 +1,8 @@
 # rnndescent (development version)
 
+* `rnnd_query()` can run faster on dense numeric data with cosine,
+  alternative cosine or correlation distances when built with GCC.
+
 * `rnnd_query()` can run faster on prepared dense numeric indexes when
   the search trees supply fewer than `k` neighbors. Filling the remaining
   slots does less work while preserving seeded results.

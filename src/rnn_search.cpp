@@ -229,12 +229,25 @@ auto query_product_four(const float *x, const float *data,
   QueryKernel::Distances y_norm{}, product{};
   for (std::size_t j = 0; j < dimension; ++j) {
     const float xj = centered ? x[j] - x_mean : x[j];
-    x_norm += probability ? xj : xj * xj;
-    for (std::size_t lane = 0; lane < ys.size(); ++lane) {
-      const float yj = centered ? ys[lane][j] - y_mean[lane] : ys[lane][j];
-      const float xy = xj * yj;
-      y_norm[lane] += probability ? yj : yj * yj;
-      product[lane] += probability ? std::sqrt(xy) : xy;
+    if constexpr (probability) {
+      x_norm += xj;
+      for (std::size_t lane = 0; lane < ys.size(); ++lane) {
+        const float yj = ys[lane][j];
+        const float xy = xj * yj;
+        y_norm[lane] += yj;
+        product[lane] += std::sqrt(xy);
+      }
+    } else {
+      x_norm += xj * xj;
+      // Expose all four loads together so the lane arithmetic can vectorize.
+      const QueryKernel::Distances values = {ys[0][j], ys[1][j], ys[2][j],
+                                             ys[3][j]};
+      for (std::size_t lane = 0; lane < ys.size(); ++lane) {
+        const float yj = centered ? values[lane] - y_mean[lane] : values[lane];
+        const float xy = xj * yj;
+        y_norm[lane] += yj * yj;
+        product[lane] += xy;
+      }
     }
   }
 
