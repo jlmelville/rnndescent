@@ -2,26 +2,41 @@
 
 ## rnndescent (development version)
 
+- [`rnnd_query()`](https://jlmelville.github.io/rnndescent/dev/reference/rnnd_query.md)
+  can run faster on dense numeric data with cosine, alternative cosine
+  or correlation distances when built with GCC.
+
+- [`rnnd_query()`](https://jlmelville.github.io/rnndescent/dev/reference/rnnd_query.md)
+  can run faster on prepared dense numeric indexes when the search trees
+  supply fewer than `k` neighbors. Filling the remaining slots does less
+  work while preserving seeded results.
+
 - [`k_occur()`](https://jlmelville.github.io/rnndescent/dev/reference/k_occur.md)
   now accepts `n_reference` to include zero counts for reference
   observations beyond the largest neighbor index.
+
 - [`brute_force_knn()`](https://jlmelville.github.io/rnndescent/dev/reference/brute_force_knn.md),
   [`random_knn()`](https://jlmelville.github.io/rnndescent/dev/reference/random_knn.md)
   and their query counterparts now return `idx` as an integer matrix.
   Neighbor indices are still 1-based, with zero for missing neighbors.
+
 - Unknown metric errors now list the metrics available for dense or
   sparse data.
+
 - [`k_occur()`](https://jlmelville.github.io/rnndescent/dev/reference/k_occur.md)
   now reports an error for `NA` neighbor indices, which could crash R.
   Use zero for missing neighbors. Fractional indices and fractional
   values of `k` are also rejected.
+
 - Sparse searches with `metric = "spearmanr"` now retain neighbors for
   constant rows, including all-zero rows. The distance is zero when both
   rows are constant and one when only one is constant.
+
 - Dense Spearman searches now give a distance of exactly one between a
   constant row and a varying row, even with thousands of features. This
   can change which tied neighbors are returned. Rebuild affected indexes
   to update their stored graphs and search trees.
+
 - [`nnd_knn()`](https://jlmelville.github.io/rnndescent/dev/reference/nnd_knn.md),
   [`rnnd_knn()`](https://jlmelville.github.io/rnndescent/dev/reference/rnnd_knn.md)
   and
@@ -29,6 +44,7 @@
   now infer `k` from an initial index matrix when `k = NULL`. Supplied
   graphs now get the same checks on `k` as random and tree
   initialization.
+
 - [`neighbor_overlap()`](https://jlmelville.github.io/rnndescent/dev/reference/neighbor_overlap.md)
   checks that `k` fits both graphs and returns `NaN` for graphs with no
   rows.
@@ -36,9 +52,11 @@
   and
   [`prepare_search_graph()`](https://jlmelville.github.io/rnndescent/dev/reference/prepare_search_graph.md)
   reject invalid pruning controls before drawing random numbers.
+
 - Serial graph searches, random filling of missing neighbors and graph
   pruning now check for user interrupts during long calls, including
   when `verbose = FALSE`.
+
 - [`rnnd_knn()`](https://jlmelville.github.io/rnndescent/dev/reference/rnnd_knn.md)
   and
   [`rnnd_build()`](https://jlmelville.github.io/rnndescent/dev/reference/rnnd_build.md)
@@ -47,28 +65,34 @@
   pairs already compared in the same random projection tree leaf. With
   multiple threads, refinement can run faster by filtering out these
   pairs before computing distances in batches.
+
 - Cosine distances now preserve the direction of very small and very
   large vectors when their coordinates fit in single precision but their
   squared lengths underflow or overflow. This fixes incorrect neighbors
   and missing distances for both dense and sparse data.
+
 - Parallel
   [`rnnd_query()`](https://jlmelville.github.io/rnndescent/dev/reference/rnnd_query.md)
   and
   [`rpf_knn_query()`](https://jlmelville.github.io/rnndescent/dev/reference/rpf_knn_query.md)
   calls can search batches of queries faster by grouping tree searches
   across workers.
+
 - Parallel graph builds with dense data and the correlation or Hellinger
   metric can run faster, particularly with random initialization. The
   order of candidate updates can change, so rebuilding with the same
   seed may return different approximate neighbors.
+
 - Newly built explicit random projection trees for `metric = "dot"` now
   use angular splits with either setting of `use_alt_metric`. This can
   change approximate neighbors even with the same seed. Saved trees
   retain their original splits.
+
 - Graph queries and index preparation now reject malformed sparse graphs
   and invalid search trees before traversal.
   [`merge_knn()`](https://jlmelville.github.io/rnndescent/dev/reference/merge_knn.md)
   rejects a first graph with no neighbor columns.
+
 - [`nnd_knn()`](https://jlmelville.github.io/rnndescent/dev/reference/nnd_knn.md),
   [`rnnd_knn()`](https://jlmelville.github.io/rnndescent/dev/reference/rnnd_knn.md)
   and
@@ -77,26 +101,32 @@
   when running descent. Reduce the width when working with a smaller
   subset. Initialization alone (`n_iters = 0`) keeps accepting larger
   widths.
+
 - Cosine and correlation distances now equal zero for rows that are
   finite and identical in single precision. This also applies to
   approximate searches. Previously, rounding could give a positive
   distance from a row to itself. Both metrics now keep finite distances
   between 0 and 2 for dense and sparse inputs.
+
 - [`rnnd_build()`](https://jlmelville.github.io/rnndescent/dev/reference/rnnd_build.md)
   now rejects out-of-range `diversify_prob` and
   `pruning_degree_multiplier` values before building the training graph
   or drawing random numbers.
+
 - [`rnnd_knn()`](https://jlmelville.github.io/rnndescent/dev/reference/rnnd_knn.md)
   can now import a row-oriented dense double matrix once for both the
   explicit forest and nearest-neighbor descent. This reduces peak memory
   on wide matrices across distance metrics.
+
 - Default Euclidean
   [`rnnd_build()`](https://jlmelville.github.io/rnndescent/dev/reference/rnnd_build.md)
   calls on a dense double matrix with observations in rows now create
   the query reference after graph descent, reducing peak build memory.
+
 - Parallel low-memory descent on dense numeric data now sends proposed
   neighbors directly to the workers that update each row, reducing peak
   memory during graph construction.
+
 - Accepted spellings of tree initialization and explicit margins now use
   the same graph and index construction paths, including the single
   Euclidean hub tree for abbreviated arguments. Parallel hub-tree

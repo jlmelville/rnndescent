@@ -219,6 +219,47 @@ explicit forests for dense numeric data, implicit forests for packed
 logical data, and either margin for sparse data. Both forms accept `k`,
 `epsilon` and `max_search_fraction` on each query.
 
+Is it worth preparing the index? Try timing a typical set of batches
+with the ordinary index. Then time the same batches with a prepared
+index, including the time to call
+[`rnnd_prepare()`](https://jlmelville.github.io/rnndescent/dev/reference/rnnd_prepare.md)
+once.
+
+## How good are the neighbors?
+
+Find the exact neighbors for a sample of queries by brute force. For
+each query, the overlap is the fraction of those neighbors found by
+[`rnnd_query()`](https://jlmelville.github.io/rnndescent/dev/reference/rnnd_query.md).
+Even if the mean is close to one, check whether any queries missed all
+`k` neighbors.
+
+``` r
+
+exact <- brute_force_knn_query(
+  query = iris_odd,
+  reference = iris_even,
+  k = 5
+)
+overlap <- neighbor_overlap(
+  iris_odd_nn,
+  exact,
+  ret_vec = TRUE
+)
+overlap$mean
+#> [1] 0.96
+which(overlap$overlaps == 0)
+#> integer(0)
+```
+
+If the overlap is low, check the distances first. Two sets of neighbors
+can be equally good if there are ties. Try increasing `epsilon` in
+[`rnnd_query()`](https://jlmelville.github.io/rnndescent/dev/reference/rnnd_query.md)
+to explore more of the graph. If the search starts in the wrong part of
+the graph, try increasing `n_search_trees` in
+[`rnnd_build()`](https://jlmelville.github.io/rnndescent/dev/reference/rnnd_build.md)
+to give it a wider choice of starting points. Check the same queries
+each time.
+
 ## Parallelism
 
 `rnndescent` is multi-threaded, but by default is single-threaded. Set
