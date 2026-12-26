@@ -85,16 +85,28 @@ void fill_random(NbrHeap &current_graph,
   if (fill == RandomFill::shuffle_prefix) {
     const Idx n_ref_points = distance.get_nx();
     rng_provider.initialize();
-    tdoann::fill_random_rows(
+    tdoann::fill_random_row_ranges(
         current_graph.n_points, n_threads, fill_progress, executor,
         [&](std::size_t end) { return rng_provider.get_instance(end); },
-        [&](auto &rng, Idx query) {
-          if (!current_graph.is_full(query)) {
-            rng.visit_shuffle_prefix(n_ref_points, [&](Idx ref) {
-              current_graph.checked_push(query, distance.calculate(ref, query),
-                                         ref);
-              return !current_graph.is_full(query);
-            });
+        [&](auto &rng, Idx query, std::size_t end) {
+          if (current_graph.is_full(query)) {
+            return;
+          }
+          const auto insert = [&](Idx ref) {
+            current_graph.checked_push(query, distance.calculate(ref, query),
+                                       ref);
+            return !current_graph.is_full(query);
+          };
+          // Full rows consume no draws. Only a later incomplete row in this
+          // worker's range needs the stream advanced past the whole shuffle.
+          auto next = static_cast<std::size_t>(query) + 1;
+          while (next < end && current_graph.is_full(static_cast<Idx>(next))) {
+            ++next;
+          }
+          if (next == end) {
+            rng.visit_final_shuffle_prefix(n_ref_points, insert);
+          } else {
+            rng.visit_shuffle_prefix(n_ref_points, insert);
           }
         });
   } else {

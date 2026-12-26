@@ -54,9 +54,10 @@ auto no_replacement_shuffle(std::shared_ptr<dqrng::random_64bit_generator> &rng,
   return std::vector<INT>(tmp.begin(), tmp.begin() + size);
 }
 
+// Return the length of the prefix drawn from this permutation.
 template <typename Int, typename Consume>
-void visit_shuffle_prefix(dqrng::random_64bit_generator &rng, Int size,
-                          const Consume &consume) {
+auto draw_shuffle_prefix(dqrng::random_64bit_generator &rng, Int size,
+                         const Consume &consume) -> Int {
   std::vector<Int> indices(size);
   std::iota(indices.begin(), indices.end(), Int{0});
   Int i = 0;
@@ -67,9 +68,16 @@ void visit_shuffle_prefix(dqrng::random_64bit_generator &rng, Int size,
       break;
     }
   }
+  return i;
+}
+
+template <typename Int, typename Consume>
+void visit_shuffle_prefix(dqrng::random_64bit_generator &rng, Int size,
+                          const Consume &consume) {
+  const auto drawn = draw_shuffle_prefix(rng, size, consume);
   // Preserve the worker stream for its next query, including rejections in
   // the bounded draws for the unused suffix of the permutation.
-  for (; i < size; ++i) {
+  for (auto i = drawn; i < size; ++i) {
     static_cast<void>(rng(size - i));
   }
 }

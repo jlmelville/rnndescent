@@ -1,5 +1,9 @@
 # rnndescent (development version)
 
+* `rnnd_query()` can run faster on prepared dense numeric indexes when
+  the search trees supply fewer than `k` neighbors. Filling the remaining
+  slots does less work while preserving seeded results.
+
 * `k_occur()` now accepts `n_reference` to include zero counts for reference
   observations beyond the largest neighbor index.
 * `brute_force_knn()`, `random_knn()` and their query counterparts now

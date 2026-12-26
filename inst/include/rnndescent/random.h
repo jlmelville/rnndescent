@@ -129,6 +129,12 @@ public:
     dqsample::visit_shuffle_prefix(*rng, size, consume);
   }
 
+  // Only for the last use of this stream. Leave the unused suffix undrawn.
+  template <typename Consume>
+  void visit_final_shuffle_prefix(Int size, const Consume &consume) {
+    dqsample::draw_shuffle_prefix(*rng, size, consume);
+  }
+
   // Generates a random integer in range [0, n)
   Int rand_int(Int n) override { return static_cast<Int>((*rng)(n)); }
 

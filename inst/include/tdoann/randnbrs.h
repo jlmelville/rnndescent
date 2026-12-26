@@ -66,9 +66,9 @@ auto fill_random(NbrHeap &current_graph,
 }
 
 template <typename Idx, typename MakeRng, typename FillRow>
-void fill_random_rows(Idx n_queries, std::size_t n_threads,
-                      ProgressBase &progress, const Executor &executor,
-                      const MakeRng &make_rng, const FillRow &fill_row) {
+void fill_random_row_ranges(Idx n_queries, std::size_t n_threads,
+                            ProgressBase &progress, const Executor &executor,
+                            const MakeRng &make_rng, const FillRow &fill_row) {
   const auto worker = [&](std::size_t begin, std::size_t end) {
     auto rng = make_rng(end);
     for (auto query = begin; query < end; ++query) {
@@ -78,11 +78,20 @@ void fill_random_rows(Idx n_queries, std::size_t n_threads,
           progress.check_interrupt()) {
         return;
       }
-      fill_row(*rng, static_cast<Idx>(query));
+      fill_row(*rng, static_cast<Idx>(query), end);
     }
   };
   progress.set_n_iters(1);
   dispatch_work(worker, n_queries, n_threads, progress, executor);
+}
+
+template <typename Idx, typename MakeRng, typename FillRow>
+void fill_random_rows(Idx n_queries, std::size_t n_threads,
+                      ProgressBase &progress, const Executor &executor,
+                      const MakeRng &make_rng, const FillRow &fill_row) {
+  fill_random_row_ranges(
+      n_queries, n_threads, progress, executor, make_rng,
+      [&](auto &rng, Idx query, std::size_t) { fill_row(rng, query); });
 }
 
 // fill any "missing" data with random neighbors

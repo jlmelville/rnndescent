@@ -151,7 +151,8 @@ List dense_query_four_impl(
                                  RNN_DEFAULT_IDX> &distance,
     const Graph &graph, const IntegerMatrix &nn_idx,
     const NumericMatrix &nn_dist, std::size_t dimension, double epsilon,
-    double max_search_fraction, std::size_t n_threads, bool verbose) {
+    double max_search_fraction, std::size_t n_threads, bool verbose,
+    RandomFill fill) {
   using Kernel =
       rnndescent::DenseDistanceFour<RNN_DEFAULT_DIST, RNN_DEFAULT_IDX>;
   const auto *data = &*distance.get_x(0);
@@ -161,7 +162,8 @@ List dense_query_four_impl(
                                     targets);
   };
   return nn_query_impl(distance, graph, nn_idx, nn_dist, epsilon,
-                       max_search_fraction, n_threads, verbose, calculate_four);
+                       max_search_fraction, n_threads, verbose, calculate_four,
+                       nullptr, fill);
 }
 
 namespace {
@@ -360,7 +362,7 @@ List dense_query_impl(
     return dense_query_four_impl<
         rnndescent::DenseBatchMetric::squared_euclidean>(
         distance, graph, nn_idx, nn_dist, dimension, epsilon,
-        max_search_fraction, n_threads, verbose);
+        max_search_fraction, n_threads, verbose, fill);
   }
   if (const auto evaluate = shared_query_kernel(metric);
       evaluate && distance.get_nx() >= 4) {
@@ -446,13 +448,12 @@ List rnn_query_prepared(SEXP handle, const NumericMatrix &query, uint32_t k,
   check_prepared_query_shape(index, query.nrow(), k);
   const Rcpp::RNGScope scope;
   rnndescent::PreparedIndexQuery distance(index, query);
-  const bool dense_cosine = index.metric == "cosine";
   const auto [indices, distances] = prepared_query_seeds(
       index.forest, distance, k, n_threads, verbose, convert_seed_distances);
-  return dense_query_impl(
-      distance, index.graph, indices, distances, index.metric, index.ndim,
-      epsilon, max_search_fraction, n_threads, verbose,
-      dense_cosine ? RandomFill::shuffle_prefix : RandomFill::permutation);
+  return dense_query_impl(distance, index.graph, indices, distances,
+                          index.metric, index.ndim, epsilon,
+                          max_search_fraction, n_threads, verbose,
+                          RandomFill::shuffle_prefix);
 }
 
 // [[Rcpp::export(rng = false)]]

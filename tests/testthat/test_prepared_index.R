@@ -176,6 +176,33 @@ seeded_query <- function(index, query, ...) {
   list(result = result, rng = .Random.seed, dq = dqrng::dqrng_get_state())
 }
 
+test_that("prepared queries preserve the random stream across full rows", {
+  set.seed(47L)
+  reference <- matrix(seq_len(11L), ncol = 1L)
+  index <- rnnd_build(
+    reference,
+    k = 4L,
+    n_trees = 2L,
+    leaf_size = 6L,
+    n_iters = 1L
+  )
+  prepared <- rnnd_prepare(index)
+  # The two leaves have five and six points. Alternate their queries so a
+  # full row separates successive draws. A zero budget exposes the starts.
+  query <- reference[rep(c(1L, 11L), 8L), , drop = FALSE]
+  for (threads in c(0L, 2L)) {
+    expect_identical(
+      seeded_query(
+        prepared,
+        query,
+        n_threads = threads,
+        max_search_fraction = 0
+      ),
+      seeded_query(index, query, n_threads = threads, max_search_fraction = 0)
+    )
+  }
+})
+
 dense_prepared_metrics <- c(
   "alternative-cosine",
   "alternative-dot",
