@@ -142,27 +142,39 @@ cosine, correlation, or their preprocessing variants.
 
 ## Numerical precision
 
-Numeric coordinates are converted to single precision (`float`) in the
-native code, which also stores distances in single precision. The
-returned `dist` matrices use R’s double precision, but that does not
-recover information lost during conversion or calculation. Brute force
-compares every pair of points; “exact” describes the search, not
-double-precision numerical accuracy.
+Brute force and approximate searches store numeric coordinates and
+distances in single precision (`float`). R returns a double-precision
+`dist` matrix, but the conversion to single precision can already have
+erased a difference between nearby points. The k-d tree uses double
+precision throughout.
 
-For example, these two values differ by 1 in R, but become the same
-number in single precision:
+For example, these two points differ by one unit in the first
+coordinate. In single precision both coordinates of the two points
+compare equal.
 
 ``` r
 
-query <- matrix(1e8)
-reference <- matrix(1e8 + 1)
+query <- matrix(c(1e8, 0), nrow = 1)
+reference <- matrix(c(1e8 + 1, 0), nrow = 1)
 c(
-  R = abs(reference - query),
-  rnndescent = brute_force_knn_query(query, reference, k = 1)$dist
+  brute_force = brute_force_knn_query(query, reference, k = 1)$dist,
+  kdtree = kdtree_knn_query(query, reference, k = 1)$dist
 )
-#>          R rnndescent 
-#>          1          0
+#> brute_force      kdtree 
+#>           0           1
 ```
+
+For
+[`kdtree_knn()`](https://jlmelville.github.io/rnndescent/dev/reference/kdtree_knn.md)
+and
+[`kdtree_knn_query()`](https://jlmelville.github.io/rnndescent/dev/reference/kdtree_knn.md),
+zero is allowed. The absolute value of each nonzero coordinate must be
+at least `sqrt(.Machine$double.xmin) / .Machine$double.eps` and at most
+`sqrt(.Machine$double.xmax / 16)`. These conservative limits keep
+squared differences in range. To change units, multiply every coordinate
+in both datasets by the same positive factor and divide the returned
+distances by that factor. If the scales are too far apart, no single
+factor will work.
 
 For Euclidean data with a large common offset, subtracting that offset
 from both query and reference in R can help retain small differences. A

@@ -197,6 +197,10 @@ caution with larger datasets. Having the exact neighbors as a ground
 truth to compare with approximate results is useful for benchmarking and
 determining parameter settings of the approximate methods.
 
+For dense Euclidean data with two or three features,
+[`kdtree_knn_query()`](https://jlmelville.github.io/rnndescent/dev/reference/kdtree_knn.md)
+provides a double-precision alternative.
+
 ## Examples
 
 ``` r
@@ -213,9 +217,9 @@ iris_query_nn <- brute_force_knn_query(iris_query,
   reference = iris_ref,
   k = 4, metric = "euclidean", verbose = TRUE
 )
-#> 17:11:01 Using alt metric 'sqeuclidean' for 'euclidean'
-#> 17:11:01 Calculating brute force k-nearest neighbors from reference with k = 4
-#> 17:11:01 Finished
+#> 21:43:24 Using alt metric 'sqeuclidean' for 'euclidean'
+#> 21:43:24 Calculating brute force k-nearest neighbors from reference with k = 4
+#> 21:43:24 Finished
 
 # Manhattan (l1) distance
 iris_query_nn <- brute_force_knn_query(iris_query,

@@ -46,9 +46,15 @@ useful defaults:
 Use these functions to explore the structure of the graphs and check the
 accuracy of the approximation.
 
-- Find exact nearest neighbors:
-  [`brute_force_knn()`](https://jlmelville.github.io/rnndescent/dev/reference/brute_force_knn.md),
+- Find exact neighbors by scanning all points with
+  [`brute_force_knn()`](https://jlmelville.github.io/rnndescent/dev/reference/brute_force_knn.md)
+  or
   [`brute_force_knn_query()`](https://jlmelville.github.io/rnndescent/dev/reference/brute_force_knn_query.md).
+
+- Find exact Euclidean neighbors in two or three dimensions with
+  [`kdtree_knn()`](https://jlmelville.github.io/rnndescent/dev/reference/kdtree_knn.md)
+  or
+  [`kdtree_knn_query()`](https://jlmelville.github.io/rnndescent/dev/reference/kdtree_knn.md).
 
 - Merging graphs:
   [`merge_knn()`](https://jlmelville.github.io/rnndescent/dev/reference/merge_knn.md).

@@ -122,8 +122,8 @@ Find approximate neighbors or build and query an index.
 
 ## Individual search methods
 
-Find or query neighbors using brute force, random selection, nearest
-neighbor descent, or random projection forests.
+Find or query neighbors using brute force, k-d trees, random selection,
+nearest neighbor descent, or random projection forests.
 
 - [`brute_force_knn()`](https://jlmelville.github.io/rnndescent/reference/brute_force_knn.md)
   : Find exact nearest neighbors by brute force

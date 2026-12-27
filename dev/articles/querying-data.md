@@ -79,6 +79,35 @@ lapply(brute_nbrs, function(m) {
 #> [6,] 0.2828429 0.3316626 0.3464102 0.3605551 0.3605553
 ```
 
+## Exact Euclidean queries in two or three dimensions
+
+Use
+[`kdtree_knn_query()`](https://jlmelville.github.io/rnndescent/dev/reference/kdtree_knn.md)
+to search a batch of points in double precision. For example, use the
+two petal measurements as coordinates.
+
+``` r
+
+petals <- c("Petal.Length", "Petal.Width")
+petal_nbrs <- kdtree_knn_query(iris_odd[petals], iris_even[petals], k = 3)
+head(petal_nbrs$idx)
+#>      [,1] [,2] [,3]
+#> [1,]    1   17   24
+#> [2,]    1   17   24
+#> [3,]    1   17   24
+#> [4,]    9   23   21
+#> [5,]    1   17   24
+#> [6,]    2    4   14
+```
+
+The indices identify rows of `iris_even`. All reference points are
+eligible, even if a query has the same coordinates or row number. The
+function builds one tree for the whole call, so send the queries
+together. For just a few points,
+[`brute_force_knn_query()`](https://jlmelville.github.io/rnndescent/dev/reference/brute_force_knn_query.md)
+can be faster. See also [excluding self in a single
+dataset](https://jlmelville.github.io/rnndescent/dev/articles/brute-force.html#exact-search-in-two-or-three-dimensions).
+
 ## Random Projection Forests
 
 If you build a random projection forest with `rpf_build`, you can query

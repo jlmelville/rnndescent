@@ -70,3 +70,43 @@ lapply(iris_query_nbrs, function(x) {
 #> [2,] 0.2236071 0.2449490 0.2645753 0.2999998 0.2999999
 #> [3,] 0.3316623 0.3464102 0.3605552 0.3741659 0.3872985
 ```
+
+## Exact search in two or three dimensions
+
+For Euclidean neighbors on a map or in a 3D point cloud, try a k-d tree.
+It can skip whole regions of the reference data once it has found enough
+nearby points. This is particularly useful when you want neighbors for
+every point. Each call builds a new tree, so a brute force scan can be
+faster for just a few queries.
+
+Here are the two nearest *other* observations for each point. The first
+two points coincide. Each finds the other at distance zero.
+
+``` r
+
+xy <- rbind(c(0, 0), c(0, 0), c(3, 4), c(6, 8))
+kdtree_knn(xy, k = 2, exclude_self = TRUE)
+#> $idx
+#>      [,1] [,2]
+#> [1,]    2    3
+#> [2,]    1    3
+#> [3,]    1    2
+#> [4,]    3    1
+#> 
+#> $dist
+#>      [,1] [,2]
+#> [1,]    0    5
+#> [2,]    0    5
+#> [3,]    5    5
+#> [4,]    5   10
+```
+
+By default each point is eligible to be its own neighbor. Ties go to the
+smaller observation index, so self can be missing from a short list. Use
+`exclude_self = TRUE` to skip exactly that observation.
+
+The tree computes distances in double precision. A brute force search
+uses single precision internally and may select different neighbors when
+distances are very close. See [numerical
+precision](https://jlmelville.github.io/rnndescent/dev/articles/metrics.html#numerical-precision)
+for the coordinate range and how to rescale the data.
