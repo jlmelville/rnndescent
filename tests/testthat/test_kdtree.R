@@ -58,13 +58,16 @@ test_that("a tied box can win after rounding the square root", {
 })
 
 test_that("safe coordinate limits are inclusive on both sides of a query", {
-  lo <- sqrt(.Machine$double.xmin) / .Machine$double.eps
-  hi <- sqrt(.Machine$double.xmax / 16)
+  # Use exact binary64 endpoints. Rounding the upper square root twice
+  # can produce 2^510, one representable value outside the range.
+  lo <- 2^-459
+  hi <- 2^510 * (1 - 2^-53)
   x <- cbind(c(-hi, hi, lo, lo * (1 + .Machine$double.eps)), 0, 0)
   g <- kdtree_knn(x, 4)
+  expect_identical(kdtree_knn_query(x, x, 4), g)
   expect_identical(g$dist[1, 4], 2 * hi)
-  expect_identical(g$dist[3, 2], sqrt(.Machine$double.xmin))
-  for (v in c(-lo / 2, hi * (1 + .Machine$double.eps), 1e-170)) {
+  expect_identical(g$dist[3, 2], 2^-511)
+  for (v in c(-lo * (1 - 2^-53), 2^510, 1e-170)) {
     bad <- matrix(c(v, 0, 0), 1)
     expect_error(kdtree_knn(bad, 1), "rescale")
     expect_error(kdtree_knn_query(bad, x, 1), "rescale")
