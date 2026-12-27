@@ -60,6 +60,14 @@ properties.
   [`remove_self_knn()`](https://jlmelville.github.io/rnndescent/dev/reference/knn-utilities.md)
   [`self_first_knn()`](https://jlmelville.github.io/rnndescent/dev/reference/knn-utilities.md)
   : Manipulate nearest neighbor graphs
+- [`mutual_mask()`](https://jlmelville.github.io/rnndescent/dev/reference/mutual_mask.md)
+  : Select mutual neighbors and optionally keep a minimum per row
+- [`knn_components()`](https://jlmelville.github.io/rnndescent/dev/reference/knn_components.md)
+  : Find connected components of a nearest neighbor graph
+- [`component_links()`](https://jlmelville.github.io/rnndescent/dev/reference/component_links.md)
+  : Find the closest contacts between components
+- [`component_forest()`](https://jlmelville.github.io/rnndescent/dev/reference/component_forest.md)
+  : Select a minimum spanning forest of component links
 - [`knn_to_sparse()`](https://jlmelville.github.io/rnndescent/dev/reference/knn_to_sparse.md)
   : Convert a neighbor graph to a sparse matrix
 - [`knn_distances()`](https://jlmelville.github.io/rnndescent/dev/reference/knn_distances.md)

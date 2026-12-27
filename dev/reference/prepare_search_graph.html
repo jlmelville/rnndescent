@@ -104,10 +104,9 @@ are not allowed.</p></dd>
 
 
 <dt id="arg-graph">graph<a class="anchor" aria-label="anchor" href="#arg-graph"></a></dt>
-<dd><p>neighbor graph for <code>data</code>, a list containing:</p><ul><li><p><code>idx</code> an <code>n</code> by <code>k</code> matrix containing the nearest neighbor indices of
-the data in <code>data</code>.</p></li>
-<li><p><code>dist</code> an <code>n</code> by <code>k</code> matrix containing the nearest neighbor distances.</p></li>
-</ul></dd>
+<dd><p>Neighbor graph for <code>data</code>, either a list with <code>n</code> by <code>k</code>
+matrices <code>idx</code> and <code>dist</code> or a square sparse distance matrix as returned
+by <code><a href="knn_to_sparse.html">knn_to_sparse()</a></code>. Rows and neighbor IDs refer to the same observations.</p></dd>
 
 
 <dt id="arg-metric">metric<a class="anchor" aria-label="anchor" href="#arg-metric"></a></dt>
@@ -172,43 +171,27 @@ ordinary packed Jaccard.</p></dd>
 
 
 <dt id="arg-diversify-prob">diversify_prob<a class="anchor" aria-label="anchor" href="#arg-diversify-prob"></a></dt>
-<dd><p>the degree of diversification of the search graph
-by removing unnecessary edges through occlusion pruning. This should take a
-value between <code>0</code> (no diversification) and <code>1</code> (remove as many edges as
-possible) and is treated as the probability of a neighbor being removed if
-it is found to be an "occlusion". If item <code>p</code> and <code>q</code>, two members of the
-neighbor list of item <code>i</code>, are closer to each other than they are to <code>i</code>,
-then the nearer neighbor <code>p</code> is said to "occlude" <code>q</code>. It is likely that
-<code>q</code> will be in the neighbor list of <code>p</code> so there is no need to retain it in
-the neighbor list of <code>i</code>. You may also set this to <code>NULL</code> to skip any
-occlusion pruning. Note that occlusion pruning is carried out twice, once
-to the forward neighbors, and once to the reverse neighbors. Reducing this
-value will result in a more dense graph. This is similar to increasing the
-"alpha" parameter used by in the DiskAnn pruning method of Subramanya and
-co-workers (2014).</p></dd>
+<dd><p>Probability of removing an occluded neighbor.
+For example, when searching from <code>i</code>, a closer neighbor <code>p</code> can provide
+a route to a more distant neighbor <code>q</code> if <code>q</code> is closer to <code>p</code> than to
+<code>i</code>. The direct edge to <code>q</code> is then a candidate for removal. Pruning
+applies separately to forward and reverse neighbors. Set to <code>1</code> to
+remove all such candidates, or <code>0</code> or <code>NULL</code> to skip this step.</p></dd>
 
 
 <dt id="arg-pruning-degree-multiplier">pruning_degree_multiplier<a class="anchor" aria-label="anchor" href="#arg-pruning-degree-multiplier"></a></dt>
-<dd><p>How strongly to truncate the final neighbor
-list for each item. The neighbor list of each item will be truncated to
-retain only the closest <code>d</code> neighbors, where
-<code>d = k * pruning_degree_multiplier</code>, and <code>k</code> is the
-original number of neighbors per item in <code>graph</code>. Roughly, values
-larger than <code>1</code> will keep all the nearest neighbors of an item, plus
-the given fraction of reverse neighbors (if they exist). For example,
-setting this to <code>1.5</code> will keep all the forward neighbors and then
-half as many of the reverse neighbors, although exactly which neighbors are
-retained is also dependent on any occlusion pruning that occurs. Set this
-to <code>NULL</code> or <code>Inf</code> to skip this step.</p></dd>
+<dd><p>Positive multiplier controlling the
+maximum number of outgoing edges per observation. The limit is
+<code>max(1, round(k * pruning_degree_multiplier))</code>, where <code>k</code> is the input
+list width or the mean number of stored entries per sparse matrix row.
+The closest neighbors in the merged graph are retained, regardless of
+edge direction before merging. Set to <code>NULL</code> or <code>Inf</code> to skip this limit.</p></dd>
 
 
 <dt id="arg-prune-reverse">prune_reverse<a class="anchor" aria-label="anchor" href="#arg-prune-reverse"></a></dt>
-<dd><p>If <code>TRUE</code>, prune the reverse neighbors of each item
-before the reverse graph diversification step using
-<code>pruning_degree_multiplier</code>. Because the number of reverse neighbors can be
-much larger than the number of forward neighbors, this can help to avoid
-excessive computation during the diversification step, with little overall
-effect on the final search graph. Default is <code>FALSE</code>.</p></dd>
+<dd><p>If <code>TRUE</code>, also apply the degree limit before pruning
+occluded reverse neighbors. This can reduce the cost for points listed
+by many other observations.</p></dd>
 
 
 <dt id="arg-n-threads">n_threads<a class="anchor" aria-label="anchor" href="#arg-n-threads"></a></dt>
@@ -235,30 +218,22 @@ matrix, suitable for use with <code><a href="graph_knn_query.html">graph_knn_que
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
-    <p>An approximate nearest neighbor graph is not very useful for querying via
-<code><a href="graph_knn_query.html">graph_knn_query()</a></code>, especially if the query data is initialized randomly:
-some items in the data set may not be in the nearest neighbor list of any
-other item and can therefore never be returned as a neighbor, no matter how
-close they are to the query. Even those which do appear in at least one
-neighbor list may not be reachable by expanding an arbitrary starting list if
-the neighbor graph contains disconnected components.</p>
-<p>Converting the directed graph represented by the neighbor graph to an
-undirected graph by adding an edge from item <code>j</code> to <code>i</code> if
-an edge exists from <code>i</code> to <code>j</code> (i.e. creating the mutual neighbor
-graph) solves the problems above, but can result in inefficient searches.
-Although the out-degree of each item is restricted to the number of neighbors
-the in-degree has no such restrictions: a given item could be very "popular"
-and in a large number of neighbors lists. Therefore mutualizing the neighbor
-graph can result in some items with a large number of neighbors to search.
-These usually have very similar neighborhoods so there is nothing to be
-gained from searching all of them.</p>
-<p>To balance accuracy and search time, the following procedure is carried out:</p><ol><li><p>The graph is "diversified" by occlusion pruning.</p></li>
-<li><p>The reverse graph is formed by reversing the direction of all edges in
-the pruned graph.</p></li>
-<li><p>The reverse graph is diversified by occlusion pruning.</p></li>
-<li><p>The pruned forward and pruned reverse graph are merged.</p></li>
-<li><p>The outdegree of each node in the merged graph is truncated.</p></li>
-<li><p>The truncated merged graph is returned as the prepared search graph.</p></li>
+    <p>A graph search follows outgoing edges from its starting points. If no
+other observation lists a point, a search can only find it by starting
+there. Adding the reverse of each edge lets the search follow a connection
+in either direction. This can give a popular point many more neighbors
+to visit, often with considerable overlap among their neighborhoods.</p>
+<p>Reversing edges cannot connect separate components of the undirected
+graph. To inspect those components, use <code><a href="knn_components.html">knn_components()</a></code> on the original
+neighbor lists. To keep only pairs that already list each other, use
+<code><a href="mutual_mask.html">mutual_mask()</a></code>.</p>
+<p>To balance accuracy and search time, <code>prepare_search_graph()</code> can prune
+redundant edges and limit the number of outgoing edges per point.
+The resulting search graph can be asymmetric or disconnected.</p><ol><li><p>Optionally remove occluded forward neighbors.</p></li>
+<li><p>Reverse the remaining edges.</p></li>
+<li><p>Optionally limit the reverse degree and prune occluded reverse neighbors.</p></li>
+<li><p>Merge the forward and reverse graphs.</p></li>
+<li><p>Apply the final degree limit, if enabled.</p></li>
 </ol><p>Explicit zero distances in the <code>graph</code> will be converted to a small positive
 number to avoid being dropped in the sparse representation. The one exception
 is the "self" distance, i.e. any edge in the <code>graph</code> which links a node to
@@ -289,12 +264,14 @@ node.
 <span class="r-in"><span><span class="va">iris_ref</span> <span class="op">&lt;-</span> <span class="va">iris</span><span class="op">[</span><span class="va">iris</span><span class="op">$</span><span class="va">Species</span> <span class="op"><a href="https://rdrr.io/r/base/match.html" class="external-link">%in%</a></span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"setosa"</span>, <span class="st">"versicolor"</span><span class="op">)</span>, <span class="op">]</span></span></span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="co"># 50 query items</span></span></span>
-<span class="r-in"><span><span class="va">iris_query</span> <span class="op">&lt;-</span> <span class="va">iris</span><span class="op">[</span><span class="va">iris</span><span class="op">$</span><span class="va">Species</span> <span class="op">==</span> <span class="st">"versicolor"</span>, <span class="op">]</span></span></span>
+<span class="r-in"><span><span class="va">iris_query</span> <span class="op">&lt;-</span> <span class="va">iris</span><span class="op">[</span><span class="va">iris</span><span class="op">$</span><span class="va">Species</span> <span class="op">==</span> <span class="st">"virginica"</span>, <span class="op">]</span></span></span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="co"># First, find the approximate 4-nearest neighbor graph for the references:</span></span></span>
 <span class="r-in"><span><span class="va">ref_ann_graph</span> <span class="op">&lt;-</span> <span class="fu"><a href="nnd_knn.html">nnd_knn</a></span><span class="op">(</span><span class="va">iris_ref</span>, k <span class="op">=</span> <span class="fl">4</span><span class="op">)</span></span></span>
 <span class="r-in"><span></span></span>
-<span class="r-in"><span><span class="co"># Create a graph for querying with</span></span></span>
+<span class="r-in"><span><span class="co"># Reverse edges cannot bridge gaps between these components.</span></span></span>
+<span class="r-in"><span><span class="fu"><a href="knn_components.html">knn_components</a></span><span class="op">(</span><span class="va">ref_ann_graph</span><span class="op">)</span><span class="op">$</span><span class="va">n_components</span></span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [1] 2</span>
 <span class="r-in"><span><span class="va">ref_search_graph</span> <span class="op">&lt;-</span> <span class="fu">prepare_search_graph</span><span class="op">(</span><span class="va">iris_ref</span>, <span class="va">ref_ann_graph</span><span class="op">)</span></span></span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="co"># Using the search graph rather than the ref_ann_graph directly may give</span></span></span>
@@ -304,11 +281,11 @@ node.
 <span class="r-in"><span>  reference_graph <span class="op">=</span> <span class="va">ref_search_graph</span>, k <span class="op">=</span> <span class="fl">4</span>, metric <span class="op">=</span> <span class="st">"euclidean"</span>,</span></span>
 <span class="r-in"><span>  verbose <span class="op">=</span> <span class="cn">TRUE</span></span></span>
 <span class="r-in"><span><span class="op">)</span></span></span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> 21:53:31 Using alt metric 'sqeuclidean' for 'euclidean'</span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> 21:53:31 Initializing from random neighbors</span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> 21:53:31 Generating random k-nearest neighbor graph from reference with k = 4</span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> 21:53:31 Searching nearest neighbor graph with epsilon = 0.1 and max_search_fraction = 1</span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> 21:53:31 Finished</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> 23:23:16 Using alt metric 'sqeuclidean' for 'euclidean'</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> 23:23:16 Initializing from random neighbors</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> 23:23:16 Generating random k-nearest neighbor graph from reference with k = 4</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> 23:23:16 Searching nearest neighbor graph with epsilon = 0.1 and max_search_fraction = 1</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> 23:23:16 Finished</span>
 </code></pre></div>
     </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

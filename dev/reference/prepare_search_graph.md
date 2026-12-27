@@ -44,13 +44,10 @@ prepare_search_graph(
 
 - graph:
 
-  neighbor graph for `data`, a list containing:
-
-  - `idx` an `n` by `k` matrix containing the nearest neighbor indices
-    of the data in `data`.
-
-  - `dist` an `n` by `k` matrix containing the nearest neighbor
-    distances.
+  Neighbor graph for `data`, either a list with `n` by `k` matrices
+  `idx` and `dist` or a square sparse distance matrix as returned by
+  [`knn_to_sparse()`](https://jlmelville.github.io/rnndescent/dev/reference/knn_to_sparse.md).
+  Rows and neighbor IDs refer to the same observations.
 
 - metric:
 
@@ -157,43 +154,28 @@ prepare_search_graph(
 
 - diversify_prob:
 
-  the degree of diversification of the search graph by removing
-  unnecessary edges through occlusion pruning. This should take a value
-  between `0` (no diversification) and `1` (remove as many edges as
-  possible) and is treated as the probability of a neighbor being
-  removed if it is found to be an "occlusion". If item `p` and `q`, two
-  members of the neighbor list of item `i`, are closer to each other
-  than they are to `i`, then the nearer neighbor `p` is said to
-  "occlude" `q`. It is likely that `q` will be in the neighbor list of
-  `p` so there is no need to retain it in the neighbor list of `i`. You
-  may also set this to `NULL` to skip any occlusion pruning. Note that
-  occlusion pruning is carried out twice, once to the forward neighbors,
-  and once to the reverse neighbors. Reducing this value will result in
-  a more dense graph. This is similar to increasing the "alpha"
-  parameter used by in the DiskAnn pruning method of Subramanya and
-  co-workers (2014).
+  Probability of removing an occluded neighbor. For example, when
+  searching from `i`, a closer neighbor `p` can provide a route to a
+  more distant neighbor `q` if `q` is closer to `p` than to `i`. The
+  direct edge to `q` is then a candidate for removal. Pruning applies
+  separately to forward and reverse neighbors. Set to `1` to remove all
+  such candidates, or `0` or `NULL` to skip this step.
 
 - pruning_degree_multiplier:
 
-  How strongly to truncate the final neighbor list for each item. The
-  neighbor list of each item will be truncated to retain only the
-  closest `d` neighbors, where `d = k * pruning_degree_multiplier`, and
-  `k` is the original number of neighbors per item in `graph`. Roughly,
-  values larger than `1` will keep all the nearest neighbors of an item,
-  plus the given fraction of reverse neighbors (if they exist). For
-  example, setting this to `1.5` will keep all the forward neighbors and
-  then half as many of the reverse neighbors, although exactly which
-  neighbors are retained is also dependent on any occlusion pruning that
-  occurs. Set this to `NULL` or `Inf` to skip this step.
+  Positive multiplier controlling the maximum number of outgoing edges
+  per observation. The limit is
+  `max(1, round(k * pruning_degree_multiplier))`, where `k` is the input
+  list width or the mean number of stored entries per sparse matrix row.
+  The closest neighbors in the merged graph are retained, regardless of
+  edge direction before merging. Set to `NULL` or `Inf` to skip this
+  limit.
 
 - prune_reverse:
 
-  If `TRUE`, prune the reverse neighbors of each item before the reverse
-  graph diversification step using `pruning_degree_multiplier`. Because
-  the number of reverse neighbors can be much larger than the number of
-  forward neighbors, this can help to avoid excessive computation during
-  the diversification step, with little overall effect on the final
-  search graph. Default is `FALSE`.
+  If `TRUE`, also apply the degree limit before pruning occluded reverse
+  neighbors. This can reduce the cost for points listed by many other
+  observations.
 
 - n_threads:
 
@@ -220,42 +202,34 @@ matrix, suitable for use with
 
 ## Details
 
-An approximate nearest neighbor graph is not very useful for querying
-via
-[`graph_knn_query()`](https://jlmelville.github.io/rnndescent/dev/reference/graph_knn_query.md),
-especially if the query data is initialized randomly: some items in the
-data set may not be in the nearest neighbor list of any other item and
-can therefore never be returned as a neighbor, no matter how close they
-are to the query. Even those which do appear in at least one neighbor
-list may not be reachable by expanding an arbitrary starting list if the
-neighbor graph contains disconnected components.
+A graph search follows outgoing edges from its starting points. If no
+other observation lists a point, a search can only find it by starting
+there. Adding the reverse of each edge lets the search follow a
+connection in either direction. This can give a popular point many more
+neighbors to visit, often with considerable overlap among their
+neighborhoods.
 
-Converting the directed graph represented by the neighbor graph to an
-undirected graph by adding an edge from item `j` to `i` if an edge
-exists from `i` to `j` (i.e. creating the mutual neighbor graph) solves
-the problems above, but can result in inefficient searches. Although the
-out-degree of each item is restricted to the number of neighbors the
-in-degree has no such restrictions: a given item could be very "popular"
-and in a large number of neighbors lists. Therefore mutualizing the
-neighbor graph can result in some items with a large number of neighbors
-to search. These usually have very similar neighborhoods so there is
-nothing to be gained from searching all of them.
+Reversing edges cannot connect separate components of the undirected
+graph. To inspect those components, use
+[`knn_components()`](https://jlmelville.github.io/rnndescent/dev/reference/knn_components.md)
+on the original neighbor lists. To keep only pairs that already list
+each other, use
+[`mutual_mask()`](https://jlmelville.github.io/rnndescent/dev/reference/mutual_mask.md).
 
-To balance accuracy and search time, the following procedure is carried
-out:
+To balance accuracy and search time, `prepare_search_graph()` can prune
+redundant edges and limit the number of outgoing edges per point. The
+resulting search graph can be asymmetric or disconnected.
 
-1.  The graph is "diversified" by occlusion pruning.
+1.  Optionally remove occluded forward neighbors.
 
-2.  The reverse graph is formed by reversing the direction of all edges
-    in the pruned graph.
+2.  Reverse the remaining edges.
 
-3.  The reverse graph is diversified by occlusion pruning.
+3.  Optionally limit the reverse degree and prune occluded reverse
+    neighbors.
 
-4.  The pruned forward and pruned reverse graph are merged.
+4.  Merge the forward and reverse graphs.
 
-5.  The outdegree of each node in the merged graph is truncated.
-
-6.  The truncated merged graph is returned as the prepared search graph.
+5.  Apply the final degree limit, if enabled.
 
 Explicit zero distances in the `graph` will be converted to a small
 positive number to avoid being dropped in the sparse representation. The
@@ -286,12 +260,14 @@ Processing Systems*, *32*.
 iris_ref <- iris[iris$Species %in% c("setosa", "versicolor"), ]
 
 # 50 query items
-iris_query <- iris[iris$Species == "versicolor", ]
+iris_query <- iris[iris$Species == "virginica", ]
 
 # First, find the approximate 4-nearest neighbor graph for the references:
 ref_ann_graph <- nnd_knn(iris_ref, k = 4)
 
-# Create a graph for querying with
+# Reverse edges cannot bridge gaps between these components.
+knn_components(ref_ann_graph)$n_components
+#> [1] 2
 ref_search_graph <- prepare_search_graph(iris_ref, ref_ann_graph)
 
 # Using the search graph rather than the ref_ann_graph directly may give
@@ -301,9 +277,9 @@ iris_query_nn <- graph_knn_query(
   reference_graph = ref_search_graph, k = 4, metric = "euclidean",
   verbose = TRUE
 )
-#> 21:53:31 Using alt metric 'sqeuclidean' for 'euclidean'
-#> 21:53:31 Initializing from random neighbors
-#> 21:53:31 Generating random k-nearest neighbor graph from reference with k = 4
-#> 21:53:31 Searching nearest neighbor graph with epsilon = 0.1 and max_search_fraction = 1
-#> 21:53:31 Finished
+#> 23:23:16 Using alt metric 'sqeuclidean' for 'euclidean'
+#> 23:23:16 Initializing from random neighbors
+#> 23:23:16 Generating random k-nearest neighbor graph from reference with k = 4
+#> 23:23:16 Searching nearest neighbor graph with epsilon = 0.1 and max_search_fraction = 1
+#> 23:23:16 Finished
 ```

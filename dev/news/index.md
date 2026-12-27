@@ -2,6 +2,16 @@
 
 ## rnndescent (development version)
 
+- [`knn_components()`](https://jlmelville.github.io/rnndescent/dev/reference/knn_components.md)
+  identifies connected groups in a neighbor graph.
+  [`mutual_mask()`](https://jlmelville.github.io/rnndescent/dev/reference/mutual_mask.md)
+  selects reciprocal neighbors and can retain a minimum number of
+  neighbors per row. Use
+  [`component_links()`](https://jlmelville.github.io/rnndescent/dev/reference/component_links.md)
+  with neighbor lists or the original data and
+  [`component_forest()`](https://jlmelville.github.io/rnndescent/dev/reference/component_forest.md)
+  to find connecting edges without changing the graph.
+
 - [`kdtree_knn()`](https://jlmelville.github.io/rnndescent/dev/reference/kdtree_knn.md)
   and
   [`kdtree_knn_query()`](https://jlmelville.github.io/rnndescent/dev/reference/kdtree_knn.md)

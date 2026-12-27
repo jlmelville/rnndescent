@@ -56,6 +56,16 @@ accuracy of the approximation.
   or
   [`kdtree_knn_query()`](https://jlmelville.github.io/rnndescent/dev/reference/kdtree_knn.md).
 
+- Select reciprocal neighbors with
+  [`mutual_mask()`](https://jlmelville.github.io/rnndescent/dev/reference/mutual_mask.md)
+  and identify connected groups with
+  [`knn_components()`](https://jlmelville.github.io/rnndescent/dev/reference/knn_components.md).
+
+- Find contacts between groups with
+  [`component_links()`](https://jlmelville.github.io/rnndescent/dev/reference/component_links.md)
+  and select connecting edges with
+  [`component_forest()`](https://jlmelville.github.io/rnndescent/dev/reference/component_forest.md).
+
 - Merging graphs:
   [`merge_knn()`](https://jlmelville.github.io/rnndescent/dev/reference/merge_knn.md).
 

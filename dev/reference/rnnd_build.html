@@ -279,40 +279,27 @@ when available.</p></dd>
 
 
 <dt id="arg-pruning-degree-multiplier">pruning_degree_multiplier<a class="anchor" aria-label="anchor" href="#arg-pruning-degree-multiplier"></a></dt>
-<dd><p>How strongly to truncate the final neighbor
-list for each item. The neighbor list of each item will be truncated to
-retain only the closest <code>d</code> neighbors, where
-<code>d = k * pruning_degree_multiplier</code>, and <code>k</code> is the
-original number of neighbors per item in <code>graph</code>. Roughly, values
-larger than <code>1</code> will keep all the nearest neighbors of an item, plus
-the given fraction of reverse neighbors (if they exist). For example,
-setting this to <code>1.5</code> will keep all the forward neighbors and then
-half as many of the reverse neighbors, although exactly which neighbors are
-retained is also dependent on any occlusion pruning that occurs. Set this
-to <code>NULL</code> or <code>Inf</code> to skip this step.</p></dd>
+<dd><p>Positive multiplier controlling the
+maximum number of outgoing edges per observation. The limit is
+<code>max(1, round(k * pruning_degree_multiplier))</code>, where <code>k</code> is the input
+list width or the mean number of stored entries per sparse matrix row.
+The closest neighbors in the merged graph are retained, regardless of
+edge direction before merging. Set to <code>NULL</code> or <code>Inf</code> to skip this limit.</p></dd>
 
 
 <dt id="arg-diversify-prob">diversify_prob<a class="anchor" aria-label="anchor" href="#arg-diversify-prob"></a></dt>
-<dd><p>the degree of diversification of the search graph
-by removing unnecessary edges through occlusion pruning. This should take a
-value between <code>0</code> (no diversification) and <code>1</code> (remove as many edges as
-possible) and is treated as the probability of a neighbor being removed if
-it is found to be an "occlusion". If item <code>p</code> and <code>q</code>, two members of the
-neighbor list of item <code>i</code>, are closer to each other than they are to <code>i</code>,
-then the nearer neighbor <code>p</code> is said to "occlude" <code>q</code>. It is likely that
-<code>q</code> will be in the neighbor list of <code>p</code> so there is no need to retain it in
-the neighbor list of <code>i</code>. You may also set this to <code>NULL</code> to skip any
-occlusion pruning. Note that occlusion pruning is carried out twice, once
-to the forward neighbors, and once to the reverse neighbors.</p></dd>
+<dd><p>Probability of removing an occluded neighbor.
+For example, when searching from <code>i</code>, a closer neighbor <code>p</code> can provide
+a route to a more distant neighbor <code>q</code> if <code>q</code> is closer to <code>p</code> than to
+<code>i</code>. The direct edge to <code>q</code> is then a candidate for removal. Pruning
+applies separately to forward and reverse neighbors. Set to <code>1</code> to
+remove all such candidates, or <code>0</code> or <code>NULL</code> to skip this step.</p></dd>
 
 
 <dt id="arg-prune-reverse">prune_reverse<a class="anchor" aria-label="anchor" href="#arg-prune-reverse"></a></dt>
-<dd><p>If <code>TRUE</code>, prune the reverse neighbors of each item
-before the reverse graph diversification step using
-<code>pruning_degree_multiplier</code>. Because the number of reverse neighbors can be
-much larger than the number of forward neighbors, this can help to avoid
-excessive computation during the diversification step, with little overall
-effect on the final search graph. Default is <code>FALSE</code>.</p></dd>
+<dd><p>If <code>TRUE</code>, also apply the degree limit before pruning
+occluded reverse neighbors. This can reduce the cost for points listed
+by many other observations.</p></dd>
 
 
 <dt id="arg-n-threads">n_threads<a class="anchor" aria-label="anchor" href="#arg-n-threads"></a></dt>
