@@ -273,12 +273,12 @@ compare equal.</p>
 <span><span class="co">#&gt;           0           1</span></span></code></pre></div>
 <p>For <code><a href="../reference/kdtree_knn.html">kdtree_knn()</a></code> and <code><a href="../reference/kdtree_knn.html">kdtree_knn_query()</a></code>,
 zero is allowed. The absolute value of each nonzero coordinate must be
-at least <code>sqrt(.Machine$double.xmin) / .Machine$double.eps</code>
-and at most <code>sqrt(.Machine$double.xmax / 16)</code>. These
-conservative limits keep squared differences in range. To change units,
-multiply every coordinate in both datasets by the same positive factor
-and divide the returned distances by that factor. If the scales are too
-far apart, no single factor will work.</p>
+at least <code>2^-459</code> and at most
+<code>2^510 * (1 - 2^-53)</code>, the largest double below
+<code>2^510</code>. These conservative limits keep squared differences
+in range. To change units, multiply every coordinate in both datasets by
+the same positive factor and divide the returned distances by that
+factor. If the scales are too far apart, no single factor will work.</p>
 <p>For Euclidean data with a large common offset, subtracting that
 offset from both query and reference in R can help retain small
 differences. A common translation preserves Euclidean distances but

@@ -60,12 +60,12 @@ use single precision internally, so very close neighbors can differ. For
 a few queries, a brute force scan can be faster than building a tree.
 
 Coordinates must be finite. Zero is allowed. To keep squared differences
-in range, nonzero absolute values must lie between
-`sqrt(.Machine$double.xmin) / .Machine$double.eps` and
-`sqrt(.Machine$double.xmax / 16)`, inclusive. If needed, multiply all
-coordinates, including queries, by the same positive factor and divide
-the returned distances by that factor. For data spanning very different
-scales, there may be no suitable factor.
+in range, nonzero absolute values must lie between `2^-459` and
+`2^510 * (1 - 2^-53)`, inclusive. The upper limit is the largest double
+below `2^510`. If needed, multiply all coordinates, including queries,
+by the same positive factor and divide the returned distances by that
+factor. For data spanning very different scales, there may be no
+suitable factor.
 
 ## Examples
 

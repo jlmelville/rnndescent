@@ -169,12 +169,11 @@ For
 and
 [`kdtree_knn_query()`](https://jlmelville.github.io/rnndescent/dev/reference/kdtree_knn.md),
 zero is allowed. The absolute value of each nonzero coordinate must be
-at least `sqrt(.Machine$double.xmin) / .Machine$double.eps` and at most
-`sqrt(.Machine$double.xmax / 16)`. These conservative limits keep
-squared differences in range. To change units, multiply every coordinate
-in both datasets by the same positive factor and divide the returned
-distances by that factor. If the scales are too far apart, no single
-factor will work.
+at least `2^-459` and at most `2^510 * (1 - 2^-53)`, the largest double
+below `2^510`. These conservative limits keep squared differences in
+range. To change units, multiply every coordinate in both datasets by
+the same positive factor and divide the returned distances by that
+factor. If the scales are too far apart, no single factor will work.
 
 For Euclidean data with a large common offset, subtracting that offset
 from both query and reference in R can help retain small differences. A
