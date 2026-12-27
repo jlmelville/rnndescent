@@ -55,6 +55,10 @@ reference:
   - k_occur
   - neighbor_overlap
   - knn-utilities
+  - mutual_mask
+  - knn_components
+  - component_links
+  - component_forest
   - knn_to_sparse
   - knn_distances
 

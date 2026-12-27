@@ -30,12 +30,9 @@ first (otherwise you will get the slower dense numerical version).
 Numeric feature values must be finite: \code{NA}, \code{NaN}, \code{Inf} and \code{-Inf}
 are not allowed.}
 
-\item{graph}{neighbor graph for \code{data}, a list containing:
-\itemize{
-\item \code{idx} an \code{n} by \code{k} matrix containing the nearest neighbor indices of
-the data in \code{data}.
-\item \code{dist} an \code{n} by \code{k} matrix containing the nearest neighbor distances.
-}}
+\item{graph}{Neighbor graph for \code{data}, either a list with \code{n} by \code{k}
+matrices \code{idx} and \code{dist} or a square sparse distance matrix as returned
+by \code{\link[=knn_to_sparse]{knn_to_sparse()}}. Rows and neighbor IDs refer to the same observations.}
 
 \item{metric}{Type of distance calculation to use. One of:
 \itemize{
@@ -104,39 +101,23 @@ Euclidean distance internally and return distances in the requested metric.
 With \code{metric = "jaccard"} and a dense logical matrix, construction uses
 ordinary packed Jaccard.}
 
-\item{diversify_prob}{the degree of diversification of the search graph
-by removing unnecessary edges through occlusion pruning. This should take a
-value between \code{0} (no diversification) and \code{1} (remove as many edges as
-possible) and is treated as the probability of a neighbor being removed if
-it is found to be an "occlusion". If item \code{p} and \code{q}, two members of the
-neighbor list of item \code{i}, are closer to each other than they are to \code{i},
-then the nearer neighbor \code{p} is said to "occlude" \code{q}. It is likely that
-\code{q} will be in the neighbor list of \code{p} so there is no need to retain it in
-the neighbor list of \code{i}. You may also set this to \code{NULL} to skip any
-occlusion pruning. Note that occlusion pruning is carried out twice, once
-to the forward neighbors, and once to the reverse neighbors. Reducing this
-value will result in a more dense graph. This is similar to increasing the
-"alpha" parameter used by in the DiskAnn pruning method of Subramanya and
-co-workers (2014).}
+\item{diversify_prob}{Probability of removing an occluded neighbor.
+For example, when searching from \code{i}, a closer neighbor \code{p} can provide
+a route to a more distant neighbor \code{q} if \code{q} is closer to \code{p} than to
+\code{i}. The direct edge to \code{q} is then a candidate for removal. Pruning
+applies separately to forward and reverse neighbors. Set to \code{1} to
+remove all such candidates, or \code{0} or \code{NULL} to skip this step.}
 
-\item{pruning_degree_multiplier}{How strongly to truncate the final neighbor
-list for each item. The neighbor list of each item will be truncated to
-retain only the closest \code{d} neighbors, where
-\code{d = k * pruning_degree_multiplier}, and \code{k} is the
-original number of neighbors per item in \code{graph}. Roughly, values
-larger than \code{1} will keep all the nearest neighbors of an item, plus
-the given fraction of reverse neighbors (if they exist). For example,
-setting this to \code{1.5} will keep all the forward neighbors and then
-half as many of the reverse neighbors, although exactly which neighbors are
-retained is also dependent on any occlusion pruning that occurs. Set this
-to \code{NULL} or \code{Inf} to skip this step.}
+\item{pruning_degree_multiplier}{Positive multiplier controlling the
+maximum number of outgoing edges per observation. The limit is
+\code{max(1, round(k * pruning_degree_multiplier))}, where \code{k} is the input
+list width or the mean number of stored entries per sparse matrix row.
+The closest neighbors in the merged graph are retained, regardless of
+edge direction before merging. Set to \code{NULL} or \code{Inf} to skip this limit.}
 
-\item{prune_reverse}{If \code{TRUE}, prune the reverse neighbors of each item
-before the reverse graph diversification step using
-\code{pruning_degree_multiplier}. Because the number of reverse neighbors can be
-much larger than the number of forward neighbors, this can help to avoid
-excessive computation during the diversification step, with little overall
-effect on the final search graph. Default is \code{FALSE}.}
+\item{prune_reverse}{If \code{TRUE}, also apply the degree limit before pruning
+occluded reverse neighbors. This can reduce the cost for points listed
+by many other observations.}
 
 \item{n_threads}{Number of threads to use.}
 
@@ -160,34 +141,26 @@ of Harwood and Drummond (2016). The resulting search graph should be more
 efficient for querying new data than the original nearest neighbor graph.
 }
 \details{
-An approximate nearest neighbor graph is not very useful for querying via
-\code{\link[=graph_knn_query]{graph_knn_query()}}, especially if the query data is initialized randomly:
-some items in the data set may not be in the nearest neighbor list of any
-other item and can therefore never be returned as a neighbor, no matter how
-close they are to the query. Even those which do appear in at least one
-neighbor list may not be reachable by expanding an arbitrary starting list if
-the neighbor graph contains disconnected components.
+A graph search follows outgoing edges from its starting points. If no
+other observation lists a point, a search can only find it by starting
+there. Adding the reverse of each edge lets the search follow a connection
+in either direction. This can give a popular point many more neighbors
+to visit, often with considerable overlap among their neighborhoods.
 
-Converting the directed graph represented by the neighbor graph to an
-undirected graph by adding an edge from item \code{j} to \code{i} if
-an edge exists from \code{i} to \code{j} (i.e. creating the mutual neighbor
-graph) solves the problems above, but can result in inefficient searches.
-Although the out-degree of each item is restricted to the number of neighbors
-the in-degree has no such restrictions: a given item could be very "popular"
-and in a large number of neighbors lists. Therefore mutualizing the neighbor
-graph can result in some items with a large number of neighbors to search.
-These usually have very similar neighborhoods so there is nothing to be
-gained from searching all of them.
+Reversing edges cannot connect separate components of the undirected
+graph. To inspect those components, use \code{\link[=knn_components]{knn_components()}} on the original
+neighbor lists. To keep only pairs that already list each other, use
+\code{\link[=mutual_mask]{mutual_mask()}}.
 
-To balance accuracy and search time, the following procedure is carried out:
+To balance accuracy and search time, \code{prepare_search_graph()} can prune
+redundant edges and limit the number of outgoing edges per point.
+The resulting search graph can be asymmetric or disconnected.
 \enumerate{
-\item The graph is "diversified" by occlusion pruning.
-\item The reverse graph is formed by reversing the direction of all edges in
-the pruned graph.
-\item The reverse graph is diversified by occlusion pruning.
-\item The pruned forward and pruned reverse graph are merged.
-\item The outdegree of each node in the merged graph is truncated.
-\item The truncated merged graph is returned as the prepared search graph.
+\item Optionally remove occluded forward neighbors.
+\item Reverse the remaining edges.
+\item Optionally limit the reverse degree and prune occluded reverse neighbors.
+\item Merge the forward and reverse graphs.
+\item Apply the final degree limit, if enabled.
 }
 
 Explicit zero distances in the \code{graph} will be converted to a small positive
@@ -201,12 +174,13 @@ aren't useful for search purposes and are always dropped.
 iris_ref <- iris[iris$Species \%in\% c("setosa", "versicolor"), ]
 
 # 50 query items
-iris_query <- iris[iris$Species == "versicolor", ]
+iris_query <- iris[iris$Species == "virginica", ]
 
 # First, find the approximate 4-nearest neighbor graph for the references:
 ref_ann_graph <- nnd_knn(iris_ref, k = 4)
 
-# Create a graph for querying with
+# Reverse edges cannot bridge gaps between these components.
+knn_components(ref_ann_graph)$n_components
 ref_search_graph <- prepare_search_graph(iris_ref, ref_ann_graph)
 
 # Using the search graph rather than the ref_ann_graph directly may give

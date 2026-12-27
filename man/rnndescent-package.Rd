@@ -45,6 +45,10 @@ accuracy of the approximation.
 or \code{\link[=brute_force_knn_query]{brute_force_knn_query()}}.
 \item Find exact Euclidean neighbors in two or three dimensions with
 \code{\link[=kdtree_knn]{kdtree_knn()}} or \code{\link[=kdtree_knn_query]{kdtree_knn_query()}}.
+\item Select reciprocal neighbors with \code{\link[=mutual_mask]{mutual_mask()}} and identify
+connected groups with \code{\link[=knn_components]{knn_components()}}.
+\item Find contacts between groups with \code{\link[=component_links]{component_links()}} and select
+connecting edges with \code{\link[=component_forest]{component_forest()}}.
 \item Merging graphs: \code{\link[=merge_knn]{merge_knn()}}.
 \item Hubness: \code{\link[=k_occur]{k_occur()}}.
 \item Overlap/accuracy of two neighbor graphs: \code{\link[=neighbor_overlap]{neighbor_overlap()}}.

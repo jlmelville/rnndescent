@@ -41,6 +41,10 @@
 #'     or [brute_force_knn_query()].
 #'   * Find exact Euclidean neighbors in two or three dimensions with
 #'     [kdtree_knn()] or [kdtree_knn_query()].
+#'   * Select reciprocal neighbors with [mutual_mask()] and identify
+#'     connected groups with [knn_components()].
+#'   * Find contacts between groups with [component_links()] and select
+#'     connecting edges with [component_forest()].
 #'   * Merging graphs: [merge_knn()].
 #'   * Hubness: [k_occur()].
 #'   * Overlap/accuracy of two neighbor graphs: [neighbor_overlap()].

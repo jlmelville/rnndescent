@@ -1,5 +1,11 @@
 # rnndescent (development version)
 
+* `knn_components()` identifies connected groups in a neighbor graph.
+  `mutual_mask()` selects reciprocal neighbors and can retain a minimum
+  number of neighbors per row. Use `component_links()` with neighbor lists
+  or the original data and `component_forest()` to find connecting edges
+  without changing the graph.
+
 * `kdtree_knn()` and `kdtree_knn_query()` find exact Euclidean neighbors in
   two or three dimensions using double precision. Set `exclude_self = TRUE`
   in `kdtree_knn()` to skip each point while keeping other points at the

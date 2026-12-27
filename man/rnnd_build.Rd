@@ -187,36 +187,23 @@ splits informed by the neighbor graph. Otherwise, the retained trees
 come from the random projection forest used for graph initialization,
 when available.}
 
-\item{pruning_degree_multiplier}{How strongly to truncate the final neighbor
-list for each item. The neighbor list of each item will be truncated to
-retain only the closest \code{d} neighbors, where
-\code{d = k * pruning_degree_multiplier}, and \code{k} is the
-original number of neighbors per item in \code{graph}. Roughly, values
-larger than \code{1} will keep all the nearest neighbors of an item, plus
-the given fraction of reverse neighbors (if they exist). For example,
-setting this to \code{1.5} will keep all the forward neighbors and then
-half as many of the reverse neighbors, although exactly which neighbors are
-retained is also dependent on any occlusion pruning that occurs. Set this
-to \code{NULL} or \code{Inf} to skip this step.}
+\item{pruning_degree_multiplier}{Positive multiplier controlling the
+maximum number of outgoing edges per observation. The limit is
+\code{max(1, round(k * pruning_degree_multiplier))}, where \code{k} is the input
+list width or the mean number of stored entries per sparse matrix row.
+The closest neighbors in the merged graph are retained, regardless of
+edge direction before merging. Set to \code{NULL} or \code{Inf} to skip this limit.}
 
-\item{diversify_prob}{the degree of diversification of the search graph
-by removing unnecessary edges through occlusion pruning. This should take a
-value between \code{0} (no diversification) and \code{1} (remove as many edges as
-possible) and is treated as the probability of a neighbor being removed if
-it is found to be an "occlusion". If item \code{p} and \code{q}, two members of the
-neighbor list of item \code{i}, are closer to each other than they are to \code{i},
-then the nearer neighbor \code{p} is said to "occlude" \code{q}. It is likely that
-\code{q} will be in the neighbor list of \code{p} so there is no need to retain it in
-the neighbor list of \code{i}. You may also set this to \code{NULL} to skip any
-occlusion pruning. Note that occlusion pruning is carried out twice, once
-to the forward neighbors, and once to the reverse neighbors.}
+\item{diversify_prob}{Probability of removing an occluded neighbor.
+For example, when searching from \code{i}, a closer neighbor \code{p} can provide
+a route to a more distant neighbor \code{q} if \code{q} is closer to \code{p} than to
+\code{i}. The direct edge to \code{q} is then a candidate for removal. Pruning
+applies separately to forward and reverse neighbors. Set to \code{1} to
+remove all such candidates, or \code{0} or \code{NULL} to skip this step.}
 
-\item{prune_reverse}{If \code{TRUE}, prune the reverse neighbors of each item
-before the reverse graph diversification step using
-\code{pruning_degree_multiplier}. Because the number of reverse neighbors can be
-much larger than the number of forward neighbors, this can help to avoid
-excessive computation during the diversification step, with little overall
-effect on the final search graph. Default is \code{FALSE}.}
+\item{prune_reverse}{If \code{TRUE}, also apply the degree limit before pruning
+occluded reverse neighbors. This can reduce the cost for points listed
+by many other observations.}
 
 \item{n_threads}{Number of threads to use.}
 
