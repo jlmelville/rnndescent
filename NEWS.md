@@ -1,5 +1,11 @@
 # rnndescent (development version)
 
+* `kdtree_knn()` and `kdtree_knn_query()` find exact Euclidean neighbors in
+  two or three dimensions using double precision. Set `exclude_self = TRUE`
+  in `kdtree_knn()` to skip each point while keeping other points at the
+  same coordinates. Closely spaced neighbors can differ from the existing
+  single-precision brute force results.
+
 * `rnnd_query()` can run faster on dense numeric data with cosine,
   alternative cosine or correlation distances when built with GCC.
 

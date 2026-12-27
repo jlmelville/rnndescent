@@ -41,8 +41,10 @@ useful defaults:
 Use these functions to explore the structure of the graphs and check the
 accuracy of the approximation.
 \itemize{
-\item Find exact nearest neighbors: \code{\link[=brute_force_knn]{brute_force_knn()}},
-\code{\link[=brute_force_knn_query]{brute_force_knn_query()}}.
+\item Find exact neighbors by scanning all points with \code{\link[=brute_force_knn]{brute_force_knn()}}
+or \code{\link[=brute_force_knn_query]{brute_force_knn_query()}}.
+\item Find exact Euclidean neighbors in two or three dimensions with
+\code{\link[=kdtree_knn]{kdtree_knn()}} or \code{\link[=kdtree_knn_query]{kdtree_knn_query()}}.
 \item Merging graphs: \code{\link[=merge_knn]{merge_knn()}}.
 \item Hubness: \code{\link[=k_occur]{k_occur()}}.
 \item Overlap/accuracy of two neighbor graphs: \code{\link[=neighbor_overlap]{neighbor_overlap()}}.

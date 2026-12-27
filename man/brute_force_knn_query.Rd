@@ -141,6 +141,9 @@ This is accurate but scales poorly with dataset size, so use with caution
 with larger datasets. Having the exact neighbors as a ground truth to compare
 with approximate results is useful for benchmarking and determining
 parameter settings of the approximate methods.
+
+For dense Euclidean data with two or three features, \code{\link[=kdtree_knn_query]{kdtree_knn_query()}}
+provides a double-precision alternative.
 }
 \examples{
 # 100 reference iris items

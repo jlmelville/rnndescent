@@ -124,6 +124,9 @@ This method is accurate but scales poorly with dataset size, so use with
 caution with larger datasets. Having the exact neighbors as a ground truth to
 compare with approximate results is useful for benchmarking and determining
 parameter settings of the approximate methods.
+
+For dense Euclidean data with two or three features, \code{\link[=kdtree_knn]{kdtree_knn()}}
+provides a double-precision alternative.
 }
 \examples{
 # Find the 4 nearest neighbors using Euclidean distance

@@ -53,6 +53,10 @@ rnn_sparse_idx_to_graph_query <- function(ref_ind, ref_ptr, ref_data, query_ind,
     .Call(`_rnndescent_rnn_sparse_idx_to_graph_query`, ref_ind, ref_ptr, ref_data, query_ind, query_ptr, query_data, ndim, idx, metric, n_threads, verbose)
 }
 
+rnn_kdtree <- function(reference, query, k, exclude_self) {
+    .Call(`_rnndescent_rnn_kdtree`, reference, query, k, exclude_self)
+}
+
 rnn_merge_nn_all <- function(nn_graphs, is_query, n_threads, verbose) {
     .Call(`_rnndescent_rnn_merge_nn_all`, nn_graphs, is_query, n_threads, verbose)
 }

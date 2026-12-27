@@ -120,6 +120,7 @@ maintained_sources=(
   src/rnn_bruteforce.cpp
   src/rnn_hub.cpp
   src/rnn_indextograph.cpp
+  src/rnn_kdtree.cpp
   src/rnn_merge.cpp
   src/rnn_nnd.cpp
   src/rnn_prepare.cpp

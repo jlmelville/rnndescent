@@ -37,8 +37,10 @@
 #' Use these functions to explore the structure of the graphs and check the
 #' accuracy of the approximation.
 #'
-#'   * Find exact nearest neighbors: [brute_force_knn()],
-#'     [brute_force_knn_query()].
+#'   * Find exact neighbors by scanning all points with [brute_force_knn()]
+#'     or [brute_force_knn_query()].
+#'   * Find exact Euclidean neighbors in two or three dimensions with
+#'     [kdtree_knn()] or [kdtree_knn_query()].
 #'   * Merging graphs: [merge_knn()].
 #'   * Hubness: [k_occur()].
 #'   * Overlap/accuracy of two neighbor graphs: [neighbor_overlap()].

@@ -34,10 +34,11 @@ reference:
   - rnnd_prepare
   - rnnd_query
 - title: Individual search methods
-  desc: Find or query neighbors using brute force, random selection, nearest neighbor descent, or random projection forests.
+  desc: Find or query neighbors using brute force, k-d trees, random selection, nearest neighbor descent, or random projection forests.
 - contents:
   - brute_force_knn
   - brute_force_knn_query
+  - kdtree_knn
   - random_knn
   - random_knn_query
   - nnd_knn

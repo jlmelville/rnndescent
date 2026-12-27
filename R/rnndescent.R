@@ -835,6 +835,9 @@ rnnd_knn <- function(
 #' compare with approximate results is useful for benchmarking and determining
 #' parameter settings of the approximate methods.
 #'
+#' For dense Euclidean data with two or three features, [kdtree_knn()]
+#' provides a double-precision alternative.
+#'
 #' @param data Matrix of `n` items to generate neighbors for, with observations
 #'   in the rows and features in the columns. Optionally, input can be passed
 #'   with observations in the columns, by setting `obs = "C"`, which should be
@@ -1550,6 +1553,9 @@ finish_nnd_graph <- function(res, k, metric, actual_metric, verbose) {
 #' with larger datasets. Having the exact neighbors as a ground truth to compare
 #' with approximate results is useful for benchmarking and determining
 #' parameter settings of the approximate methods.
+#'
+#' For dense Euclidean data with two or three features, [kdtree_knn_query()]
+#' provides a double-precision alternative.
 #'
 #' @param query Matrix of `n` query items, with observations in the rows and
 #'   features in the columns. Optionally, the data may be passed with the

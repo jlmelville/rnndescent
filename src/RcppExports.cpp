@@ -226,6 +226,19 @@ BEGIN_RCPP
     return rcpp_result_gen;
 END_RCPP
 }
+// rnn_kdtree
+Rcpp::List rnn_kdtree(const Rcpp::NumericMatrix& reference, Rcpp::Nullable<Rcpp::NumericMatrix> query, int k, bool exclude_self);
+RcppExport SEXP _rnndescent_rnn_kdtree(SEXP referenceSEXP, SEXP querySEXP, SEXP kSEXP, SEXP exclude_selfSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::traits::input_parameter< const Rcpp::NumericMatrix& >::type reference(referenceSEXP);
+    Rcpp::traits::input_parameter< Rcpp::Nullable<Rcpp::NumericMatrix> >::type query(querySEXP);
+    Rcpp::traits::input_parameter< int >::type k(kSEXP);
+    Rcpp::traits::input_parameter< bool >::type exclude_self(exclude_selfSEXP);
+    rcpp_result_gen = Rcpp::wrap(rnn_kdtree(reference, query, k, exclude_self));
+    return rcpp_result_gen;
+END_RCPP
+}
 // rnn_merge_nn_all
 List rnn_merge_nn_all(const List& nn_graphs, bool is_query, std::size_t n_threads, bool verbose);
 RcppExport SEXP _rnndescent_rnn_merge_nn_all(SEXP nn_graphsSEXP, SEXP is_querySEXP, SEXP n_threadsSEXP, SEXP verboseSEXP) {
@@ -1036,6 +1049,7 @@ static const R_CallMethodDef CallEntries[] = {
     {"_rnndescent_rnn_idx_to_graph_query", (DL_FUNC) &_rnndescent_rnn_idx_to_graph_query, 6},
     {"_rnndescent_rnn_logical_idx_to_graph_query", (DL_FUNC) &_rnndescent_rnn_logical_idx_to_graph_query, 6},
     {"_rnndescent_rnn_sparse_idx_to_graph_query", (DL_FUNC) &_rnndescent_rnn_sparse_idx_to_graph_query, 11},
+    {"_rnndescent_rnn_kdtree", (DL_FUNC) &_rnndescent_rnn_kdtree, 4},
     {"_rnndescent_rnn_merge_nn_all", (DL_FUNC) &_rnndescent_rnn_merge_nn_all, 4},
     {"_rnndescent_rnn_descent", (DL_FUNC) &_rnndescent_rnn_descent, 12},
     {"_rnndescent_rnn_binary_tree_descent", (DL_FUNC) &_rnndescent_rnn_binary_tree_descent, 15},
