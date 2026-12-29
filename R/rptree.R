@@ -40,18 +40,13 @@
 #'   not help: it may be that there is something unusual about the distribution
 #'   of your data set under your chose `metric` that makes a tree-based
 #'   initialization inappropriate.
-#' @param include_self If `TRUE` (the default) then an item is considered to
-#'   be a neighbor of itself. Hence the first nearest neighbor in the results
-#'   will be the item itself. This is a convention that many nearest neighbor
-#'   methods and software adopt, so if you want to use the resulting knn graph
-#'   from this function in downstream applications or compare with other
-#'   methods, you should probably keep this set to `TRUE`. However, if you are
-#'   planning on using the result of this as initialization to another nearest
-#'   neighbor method (e.g. [nnd_knn()]), then set this to `FALSE`.
-#' @param ret_forest If `TRUE` also return a search forest which can be used
-#'   for future querying (via [rpf_knn_query()]) and filtering
-#'   (via [rpf_filter()]). By default this is `FALSE`. Setting this to `TRUE`
-#'   will change the output list to be nested (see the `Value` section below).
+#' @param include_self If `TRUE` (the default), each observation is eligible
+#'   to be its own neighbor. Ties can put it later in the list or leave it
+#'   out entirely. If you need self in the first column, use [self_first_knn()]
+#'   and supply `self_dist` if self may be missing. Set `include_self = FALSE`
+#'   to exclude self when building the graph.
+#' @param ret_forest If `TRUE`, add a `forest` element to the result for
+#'   querying with [rpf_knn_query()] or filtering with [rpf_filter()].
 #' @param margin How a tree assigns observations to a side of a split.
 #'   `"explicit"` uses a stored hyperplane and offset. `"implicit"` compares
 #'   distances to the two observations that define the split. The default,
@@ -73,6 +68,11 @@
 #'
 #' `k` neighbors per observation are not guaranteed to be found. Missing data
 #' is represented with an index of `0` and a distance of `NA`.
+#' @details
+#' Use [remove_self_knn()] to exclude self from an existing graph. This
+#' function and [self_first_knn()] identify self by row number, so a different
+#' observation at distance zero still counts as a neighbor. Each row must
+#' have enough nonself neighbors for the requested output width.
 #' @examples
 #' # Find 4 (approximate) nearest neighbors using Euclidean distance
 #' # If you pass a data frame, non-numeric columns are removed

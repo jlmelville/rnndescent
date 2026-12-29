@@ -37,8 +37,9 @@
   rows are constant and one when only one is constant.
 * Dense Spearman searches now give a distance of exactly one between a
   constant row and a varying row, even with thousands of features. This
-  can change which tied neighbors are returned. Rebuild affected indexes
-  to update their stored graphs and search trees.
+  can change which tied neighbors are returned. If your dense or sparse
+  Spearman index contains constant rows, rebuild it with `rnnd_build()`
+  to update its graph and search trees.
 * `nnd_knn()`, `rnnd_knn()` and `rnnd_build()` now infer `k` from an initial
   index matrix when `k = NULL`. Supplied graphs now get the same checks on
   `k` as random and tree initialization.

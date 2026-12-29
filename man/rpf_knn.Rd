@@ -127,19 +127,14 @@ not help: it may be that there is something unusual about the distribution
 of your data set under your chose \code{metric} that makes a tree-based
 initialization inappropriate.}
 
-\item{include_self}{If \code{TRUE} (the default) then an item is considered to
-be a neighbor of itself. Hence the first nearest neighbor in the results
-will be the item itself. This is a convention that many nearest neighbor
-methods and software adopt, so if you want to use the resulting knn graph
-from this function in downstream applications or compare with other
-methods, you should probably keep this set to \code{TRUE}. However, if you are
-planning on using the result of this as initialization to another nearest
-neighbor method (e.g. \code{\link[=nnd_knn]{nnd_knn()}}), then set this to \code{FALSE}.}
+\item{include_self}{If \code{TRUE} (the default), each observation is eligible
+to be its own neighbor. Ties can put it later in the list or leave it
+out entirely. If you need self in the first column, use \code{\link[=self_first_knn]{self_first_knn()}}
+and supply \code{self_dist} if self may be missing. Set \code{include_self = FALSE}
+to exclude self when building the graph.}
 
-\item{ret_forest}{If \code{TRUE} also return a search forest which can be used
-for future querying (via \code{\link[=rpf_knn_query]{rpf_knn_query()}}) and filtering
-(via \code{\link[=rpf_filter]{rpf_filter()}}). By default this is \code{FALSE}. Setting this to \code{TRUE}
-will change the output list to be nested (see the \code{Value} section below).}
+\item{ret_forest}{If \code{TRUE}, add a \code{forest} element to the result for
+querying with \code{\link[=rpf_knn_query]{rpf_knn_query()}} or filtering with \code{\link[=rpf_filter]{rpf_filter()}}.}
 
 \item{margin}{How a tree assigns observations to a side of a split.
 \code{"explicit"} uses a stored hyperplane and offset. \code{"implicit"} compares
@@ -174,6 +169,12 @@ is represented with an index of \code{0} and a distance of \code{NA}.
 Returns the approximate k-nearest neighbor graph of a dataset by searching
 multiple random projection trees, a variant of k-d trees originated by
 Dasgupta and Freund (2008).
+}
+\details{
+Use \code{\link[=remove_self_knn]{remove_self_knn()}} to exclude self from an existing graph. This
+function and \code{\link[=self_first_knn]{self_first_knn()}} identify self by row number, so a different
+observation at distance zero still counts as a neighbor. Each row must
+have enough nonself neighbors for the requested output width.
 }
 \examples{
 # Find 4 (approximate) nearest neighbors using Euclidean distance

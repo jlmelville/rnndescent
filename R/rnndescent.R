@@ -316,6 +316,11 @@ rnnd_build <- function(
 #' To use the index in another session, save the original index and prepare it
 #' again after loading it.
 #'
+#' If you built a dense or sparse `"spearmanr"` index with rnndescent 0.3.0
+#' or earlier, check for observations with the same value for every feature.
+#' If there are any, rebuild the index from the original data with
+#' [rnnd_build()]. Preparing the old index preserves its graph and search trees.
+#'
 #' Preparation applies any metric-specific reference preprocessing once.
 #' For dense `"spearmanr"`, the native snapshot stores reference ranks and
 #' queries rank their features once for distance scoring. Dense logical
@@ -799,15 +804,16 @@ rnnd_knn <- function(
 
 #' Find exact nearest neighbors by brute force
 #'
-#' Returns the exact nearest neighbors of a dataset. A brute force search is
-#' carried out: all possible pairs of points are compared, and the nearest
-#' neighbors are returned.
+#' Compares all pairs of observations in a dataset. This makes the result
+#' useful for checking the accuracy of approximate searches, but the number
+#' of comparisons grows quadratically with the number of observations.
 #'
-#' This method is accurate but scales poorly with dataset size, so use with
-#' caution with larger datasets. Having the exact neighbors as a ground truth to
-#' compare with approximate results is useful for benchmarking and determining
-#' parameter settings of the approximate methods.
+#' Each observation is eligible to be its own neighbor. With ties, self can
+#' appear later in the list or be absent. Use [self_first_knn()] to put self
+#' first or [remove_self_knn()] to exclude self by row number.
 #'
+#' Numeric inputs are converted to single precision. Rounding can change
+#' which neighbors are returned when distances are very close.
 #' For dense Euclidean data with two or three features, [kdtree_knn()]
 #' provides a double-precision alternative.
 #'
@@ -1518,15 +1524,15 @@ finish_nnd_graph <- function(res, k, metric, actual_metric, verbose) {
 
 #' Query exact nearest neighbors by brute force
 #'
-#' Returns the exact nearest neighbors of query data to the reference data. A
-#' brute force search is carried out: all possible pairs of reference and query
-#' points are compared, and the nearest neighbors are returned.
+#' Compares each query with every reference observation. For large datasets,
+#' you can check the accuracy of an approximate search by running this
+#' function on a sample of queries against the full reference data.
 #'
-#' This is accurate but scales poorly with dataset size, so use with caution
-#' with larger datasets. Having the exact neighbors as a ground truth to compare
-#' with approximate results is useful for benchmarking and determining
-#' parameter settings of the approximate methods.
+#' The returned indices refer to reference observations. A query and a
+#' reference observation with the same row number are still compared.
 #'
+#' Numeric inputs are converted to single precision. Rounding can change
+#' which neighbors are returned when distances are very close.
 #' For dense Euclidean data with two or three features, [kdtree_knn_query()]
 #' provides a double-precision alternative.
 #'

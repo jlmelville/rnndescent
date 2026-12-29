@@ -115,16 +115,17 @@ the nearest neighbor graph as a list containing:
 }
 }
 \description{
-Returns the exact nearest neighbors of a dataset. A brute force search is
-carried out: all possible pairs of points are compared, and the nearest
-neighbors are returned.
+Compares all pairs of observations in a dataset. This makes the result
+useful for checking the accuracy of approximate searches, but the number
+of comparisons grows quadratically with the number of observations.
 }
 \details{
-This method is accurate but scales poorly with dataset size, so use with
-caution with larger datasets. Having the exact neighbors as a ground truth to
-compare with approximate results is useful for benchmarking and determining
-parameter settings of the approximate methods.
+Each observation is eligible to be its own neighbor. With ties, self can
+appear later in the list or be absent. Use \code{\link[=self_first_knn]{self_first_knn()}} to put self
+first or \code{\link[=remove_self_knn]{remove_self_knn()}} to exclude self by row number.
 
+Numeric inputs are converted to single precision. Rounding can change
+which neighbors are returned when distances are very close.
 For dense Euclidean data with two or three features, \code{\link[=kdtree_knn]{kdtree_knn()}}
 provides a double-precision alternative.
 }
