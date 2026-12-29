@@ -48,14 +48,21 @@
   Use zero for missing neighbors. Fractional indices and fractional
   values of `k` are also rejected.
 
+- Hellinger searches on dense and sparse data now retain matching
+  neighbors when very small or large weights cause products to underflow
+  or overflow in single precision. Previously, even an exact match could
+  be missed.
+
 - Sparse searches with `metric = "spearmanr"` now retain neighbors for
   constant rows, including all-zero rows. The distance is zero when both
   rows are constant and one when only one is constant.
 
 - Dense Spearman searches now give a distance of exactly one between a
   constant row and a varying row, even with thousands of features. This
-  can change which tied neighbors are returned. Rebuild affected indexes
-  to update their stored graphs and search trees.
+  can change which tied neighbors are returned. If your dense or sparse
+  Spearman index contains constant rows, rebuild it with
+  [`rnnd_build()`](https://jlmelville.github.io/rnndescent/dev/reference/rnnd_build.md)
+  to update its graph and search trees.
 
 - [`nnd_knn()`](https://jlmelville.github.io/rnndescent/dev/reference/nnd_knn.md),
   [`rnnd_knn()`](https://jlmelville.github.io/rnndescent/dev/reference/rnnd_knn.md)

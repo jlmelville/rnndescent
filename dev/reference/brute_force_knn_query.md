@@ -1,8 +1,8 @@
 # Query exact nearest neighbors by brute force
 
-Returns the exact nearest neighbors of query data to the reference data.
-A brute force search is carried out: all possible pairs of reference and
-query points are compared, and the nearest neighbors are returned.
+Compares each query with every reference observation. For large
+datasets, you can check the accuracy of an approximate search by running
+this function on a sample of queries against the full reference data.
 
 ## Usage
 
@@ -192,12 +192,12 @@ the nearest neighbor graph as a list containing:
 
 ## Details
 
-This is accurate but scales poorly with dataset size, so use with
-caution with larger datasets. Having the exact neighbors as a ground
-truth to compare with approximate results is useful for benchmarking and
-determining parameter settings of the approximate methods.
+The returned indices refer to reference observations. A query and a
+reference observation with the same row number are still compared.
 
-For dense Euclidean data with two or three features,
+Numeric inputs are converted to single precision. Rounding can change
+which neighbors are returned when distances are very close. For dense
+Euclidean data with two or three features,
 [`kdtree_knn_query()`](https://jlmelville.github.io/rnndescent/dev/reference/kdtree_knn.md)
 provides a double-precision alternative.
 
@@ -217,9 +217,9 @@ iris_query_nn <- brute_force_knn_query(iris_query,
   reference = iris_ref,
   k = 4, metric = "euclidean", verbose = TRUE
 )
-#> 23:23:14 Using alt metric 'sqeuclidean' for 'euclidean'
-#> 23:23:14 Calculating brute force k-nearest neighbors from reference with k = 4
-#> 23:23:14 Finished
+#> 18:09:57 Using alt metric 'sqeuclidean' for 'euclidean'
+#> 18:09:57 Calculating brute force k-nearest neighbors from reference with k = 4
+#> 18:09:57 Finished
 
 # Manhattan (l1) distance
 iris_query_nn <- brute_force_knn_query(iris_query,

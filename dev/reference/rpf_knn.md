@@ -183,26 +183,19 @@ rpf_knn(
 
 - include_self:
 
-  If `TRUE` (the default) then an item is considered to be a neighbor of
-  itself. Hence the first nearest neighbor in the results will be the
-  item itself. This is a convention that many nearest neighbor methods
-  and software adopt, so if you want to use the resulting knn graph from
-  this function in downstream applications or compare with other
-  methods, you should probably keep this set to `TRUE`. However, if you
-  are planning on using the result of this as initialization to another
-  nearest neighbor method (e.g.
-  [`nnd_knn()`](https://jlmelville.github.io/rnndescent/dev/reference/nnd_knn.md)),
-  then set this to `FALSE`.
+  If `TRUE` (the default), each observation is eligible to be its own
+  neighbor. Ties can put it later in the list or leave it out entirely.
+  If you need self in the first column, use
+  [`self_first_knn()`](https://jlmelville.github.io/rnndescent/dev/reference/knn-utilities.md)
+  and supply `self_dist` if self may be missing. Set
+  `include_self = FALSE` to exclude self when building the graph.
 
 - ret_forest:
 
-  If `TRUE` also return a search forest which can be used for future
-  querying (via
-  [`rpf_knn_query()`](https://jlmelville.github.io/rnndescent/dev/reference/rpf_knn_query.md))
-  and filtering (via
-  [`rpf_filter()`](https://jlmelville.github.io/rnndescent/dev/reference/rpf_filter.md)).
-  By default this is `FALSE`. Setting this to `TRUE` will change the
-  output list to be nested (see the `Value` section below).
+  If `TRUE`, add a `forest` element to the result for querying with
+  [`rpf_knn_query()`](https://jlmelville.github.io/rnndescent/dev/reference/rpf_knn_query.md)
+  or filtering with
+  [`rpf_filter()`](https://jlmelville.github.io/rnndescent/dev/reference/rpf_filter.md).
 
 - margin:
 
@@ -242,6 +235,16 @@ the approximate nearest neighbor graph as a list containing:
 
 `k` neighbors per observation are not guaranteed to be found. Missing
 data is represented with an index of `0` and a distance of `NA`.
+
+## Details
+
+Use
+[`remove_self_knn()`](https://jlmelville.github.io/rnndescent/dev/reference/knn-utilities.md)
+to exclude self from an existing graph. This function and
+[`self_first_knn()`](https://jlmelville.github.io/rnndescent/dev/reference/knn-utilities.md)
+identify self by row number, so a different observation at distance zero
+still counts as a neighbor. Each row must have enough nonself neighbors
+for the requested output width.
 
 ## References
 

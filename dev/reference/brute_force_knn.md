@@ -1,8 +1,8 @@
 # Find exact nearest neighbors by brute force
 
-Returns the exact nearest neighbors of a dataset. A brute force search
-is carried out: all possible pairs of points are compared, and the
-nearest neighbors are returned.
+Compares all pairs of observations in a dataset. This makes the result
+useful for checking the accuracy of approximate searches, but the number
+of comparisons grows quadratically with the number of observations.
 
 ## Usage
 
@@ -171,12 +171,16 @@ the nearest neighbor graph as a list containing:
 
 ## Details
 
-This method is accurate but scales poorly with dataset size, so use with
-caution with larger datasets. Having the exact neighbors as a ground
-truth to compare with approximate results is useful for benchmarking and
-determining parameter settings of the approximate methods.
+Each observation is eligible to be its own neighbor. With ties, self can
+appear later in the list or be absent. Use
+[`self_first_knn()`](https://jlmelville.github.io/rnndescent/dev/reference/knn-utilities.md)
+to put self first or
+[`remove_self_knn()`](https://jlmelville.github.io/rnndescent/dev/reference/knn-utilities.md)
+to exclude self by row number.
 
-For dense Euclidean data with two or three features,
+Numeric inputs are converted to single precision. Rounding can change
+which neighbors are returned when distances are very close. For dense
+Euclidean data with two or three features,
 [`kdtree_knn()`](https://jlmelville.github.io/rnndescent/dev/reference/kdtree_knn.md)
 provides a double-precision alternative.
 
@@ -196,7 +200,7 @@ iris_nn <- brute_force_knn(iris, k = 4, metric = "manhattan", n_threads = 1)
 
 # Use verbose flag to see information about progress
 iris_nn <- brute_force_knn(iris, k = 4, metric = "euclidean", verbose = TRUE)
-#> 23:23:13 Using alt metric 'sqeuclidean' for 'euclidean'
-#> 23:23:13 Calculating brute force k-nearest neighbors with k = 4
-#> 23:23:13 Finished
+#> 18:09:56 Using alt metric 'sqeuclidean' for 'euclidean'
+#> 18:09:56 Calculating brute force k-nearest neighbors with k = 4
+#> 18:09:56 Finished
 ```

@@ -277,9 +277,9 @@ iris_query_nn <- graph_knn_query(
   reference_graph = ref_search_graph, k = 4, metric = "euclidean",
   verbose = TRUE
 )
-#> 23:23:16 Using alt metric 'sqeuclidean' for 'euclidean'
-#> 23:23:16 Initializing from random neighbors
-#> 23:23:16 Generating random k-nearest neighbor graph from reference with k = 4
-#> 23:23:16 Searching nearest neighbor graph with epsilon = 0.1 and max_search_fraction = 1
-#> 23:23:16 Finished
+#> 18:09:59 Using alt metric 'sqeuclidean' for 'euclidean'
+#> 18:09:59 Initializing from random neighbors
+#> 18:09:59 Generating random k-nearest neighbor graph from reference with k = 4
+#> 18:09:59 Searching nearest neighbor graph with epsilon = 0.1 and max_search_fraction = 1
+#> 18:09:59 Finished
 ```

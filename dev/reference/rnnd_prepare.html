@@ -101,6 +101,10 @@ collection releases the native memory when the handle is no longer in use.
 Unloading the package also releases the snapshot and invalidates the handle.
 To use the index in another session, save the original index and prepare it
 again after loading it.</p>
+<p>If you built a dense or sparse <code>"spearmanr"</code> index with rnndescent 0.3.0
+or earlier, check for observations with the same value for every feature.
+If there are any, rebuild the index from the original data with
+<code><a href="rnnd_build.html">rnnd_build()</a></code>. Preparing the old index preserves its graph and search trees.</p>
 <p>Preparation applies any metric-specific reference preprocessing once.
 For dense <code>"spearmanr"</code>, the native snapshot stores reference ranks and
 queries rank their features once for distance scoring. Dense logical

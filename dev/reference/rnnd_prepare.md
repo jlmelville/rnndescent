@@ -34,6 +34,12 @@ longer in use. Unloading the package also releases the snapshot and
 invalidates the handle. To use the index in another session, save the
 original index and prepare it again after loading it.
 
+If you built a dense or sparse `"spearmanr"` index with rnndescent 0.3.0
+or earlier, check for observations with the same value for every
+feature. If there are any, rebuild the index from the original data with
+[`rnnd_build()`](https://jlmelville.github.io/rnndescent/dev/reference/rnnd_build.md).
+Preparing the old index preserves its graph and search trees.
+
 Preparation applies any metric-specific reference preprocessing once.
 For dense `"spearmanr"`, the native snapshot stores reference ranks and
 queries rank their features once for distance scoring. Dense logical
