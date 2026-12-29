@@ -270,10 +270,16 @@ auto query_product_four(const float *x, const float *data,
       result[lane] = tdoann::finish_alternative_cosine(dot, x_norm, yn);
     } else if constexpr (Metric == QueryProductMetric::correlation) {
       result[lane] = tdoann::finish_correlation(dot, x_norm, yn);
-    } else if constexpr (Metric == QueryProductMetric::hellinger) {
-      result[lane] = tdoann::finish_hellinger(dot, x_norm, yn);
     } else {
-      result[lane] = tdoann::finish_log_normalized_product(dot, x_norm, yn);
+      constexpr bool log = Metric == QueryProductMetric::alternative_hellinger;
+      if (tdoann::retry_hellinger_in_double(x_norm, yn, dimension)) {
+        result[lane] = tdoann::hellinger_score_as_float(
+            tdoann::hellinger_impl<log, double>(x, x + dimension, ys[lane]));
+      } else {
+        result[lane] =
+            log ? tdoann::finish_log_normalized_product(dot, x_norm, yn)
+                : tdoann::finish_hellinger(dot, x_norm, yn);
+      }
     }
   }
   return result;

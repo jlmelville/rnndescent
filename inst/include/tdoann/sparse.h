@@ -785,7 +785,7 @@ Out sparse_hellinger(
     typename std::vector<std::size_t>::const_iterator ind1_start,
     std::size_t ind1_size, DataIt data1_start,
     typename std::vector<std::size_t>::const_iterator ind2_start,
-    std::size_t ind2_size, DataIt data2_start, std::size_t /* ndim */) {
+    std::size_t ind2_size, DataIt data2_start, std::size_t ndim) {
 
   Out result = 0;
   Out l1_norm_x = 0;
@@ -798,9 +798,11 @@ Out sparse_hellinger(
     const auto j2 = *(ind2_start + i2);
 
     if (j1 == j2) {
-      result += std::sqrt(*(data1_start + i1) * *(data2_start + i2));
-      l1_norm_x += *(data1_start + i1);
-      l1_norm_y += *(data2_start + i2);
+      const Out x = *(data1_start + i1);
+      const Out y = *(data2_start + i2);
+      result += std::sqrt(x * y);
+      l1_norm_x += x;
+      l1_norm_y += y;
       ++i1;
       ++i2;
     } else {
@@ -824,14 +826,15 @@ Out sparse_hellinger(
     ++i2;
   }
 
-  if (l1_norm_x == 0 && l1_norm_y == 0) {
-    return 0;
+  if constexpr (std::is_same_v<Out, float>) {
+    if (retry_hellinger_in_double(l1_norm_x, l1_norm_y,
+                                  std::min(ind1_size, ind2_size))) {
+      return hellinger_score_as_float(
+          sparse_hellinger<double>(ind1_start, ind1_size, data1_start,
+                                   ind2_start, ind2_size, data2_start, ndim));
+    }
   }
-  if (l1_norm_x == 0 || l1_norm_y == 0) {
-    return 1;
-  }
-  return std::sqrt(
-      std::max(1 - result / std::sqrt(l1_norm_x * l1_norm_y), Out{0}));
+  return finish_hellinger(result, l1_norm_x, l1_norm_y);
 }
 
 template <typename Out, typename DataIt>
@@ -839,7 +842,7 @@ Out sparse_alternative_hellinger(
     typename std::vector<std::size_t>::const_iterator ind1_start,
     std::size_t ind1_size, DataIt data1_start,
     typename std::vector<std::size_t>::const_iterator ind2_start,
-    std::size_t ind2_size, DataIt data2_start, std::size_t /* ndim */) {
+    std::size_t ind2_size, DataIt data2_start, std::size_t ndim) {
 
   Out result = 0;
   Out l1_norm_x = 0;
@@ -860,7 +863,9 @@ Out sparse_alternative_hellinger(
     const auto j2 = *(ind2_start + i2);
 
     if (j1 == j2) {
-      result += std::sqrt(*(data1_start + i1) * *(data2_start + i2));
+      const Out x = *(data1_start + i1);
+      const Out y = *(data2_start + i2);
+      result += std::sqrt(x * y);
       ++i1;
       ++i2;
     } else if (j1 < j2) {
@@ -870,13 +875,15 @@ Out sparse_alternative_hellinger(
     }
   }
 
-  if (l1_norm_x == 0 && l1_norm_y == 0) {
-    return 0;
+  if constexpr (std::is_same_v<Out, float>) {
+    if (retry_hellinger_in_double(l1_norm_x, l1_norm_y,
+                                  std::min(ind1_size, ind2_size))) {
+      return hellinger_score_as_float(sparse_alternative_hellinger<double>(
+          ind1_start, ind1_size, data1_start, ind2_start, ind2_size,
+          data2_start, ndim));
+    }
   }
-  if (l1_norm_x == 0 || l1_norm_y == 0 || result <= 0) {
-    return std::numeric_limits<Out>::max();
-  }
-  return std::log2(std::sqrt(l1_norm_x * l1_norm_y) / result);
+  return finish_log_normalized_product(result, l1_norm_x, l1_norm_y);
 }
 
 template <typename Out, typename DataIt>

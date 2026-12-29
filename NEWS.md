@@ -29,6 +29,9 @@
 * `k_occur()` now reports an error for `NA` neighbor indices, which could
   crash R. Use zero for missing neighbors. Fractional indices and fractional
   values of `k` are also rejected.
+* Hellinger searches on dense and sparse data now retain matching neighbors
+  when very small or large weights cause products to underflow or overflow
+  in single precision. Previously, even an exact match could be missed.
 * Sparse searches with `metric = "spearmanr"` now retain neighbors for
   constant rows, including all-zero rows. The distance is zero when both
   rows are constant and one when only one is constant.

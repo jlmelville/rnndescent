@@ -324,34 +324,59 @@ Out haversine(const It xbegin, const It xend, const It ybegin) {
   return static_cast<Out>(2) * std::asin(std::sqrt(clamped));
 }
 
-template <typename Out, typename It>
-Out hellinger(const It xbegin, const It xend, const It ybegin) {
+// Bound the effect of underflow even for uneven weights. At most terms
+// square roots can each lose sqrt(min) before division by sqrt(mass).
+// Retry if that could change the normalized sum by more than one epsilon.
+inline bool retry_hellinger_in_double(float x, float y, std::size_t terms) {
+  if (x == 0 || y == 0) {
+    return false;
+  }
+  constexpr float eps = std::numeric_limits<float>::epsilon();
+  constexpr float floor = std::numeric_limits<float>::min() / (eps * eps);
+  const float mass = x * y;
+  return !std::isfinite(mass) || mass < floor * terms * terms;
+}
+
+// Disjoint supports use the largest finite score in the log metric.
+inline float hellinger_score_as_float(double score) {
+  return score == std::numeric_limits<double>::max()
+             ? std::numeric_limits<float>::max()
+             : static_cast<float>(score);
+}
+
+template <bool Log, typename Out, typename It>
+Out hellinger_impl(const It xbegin, const It xend, const It ybegin) {
   Out result = 0;
   Out l1_norm_x = 0;
   Out l1_norm_y = 0;
 
   for (auto xit = xbegin, yit = ybegin; xit != xend; ++xit, ++yit) {
-    result += std::sqrt((*xit) * (*yit));
-    l1_norm_x += *xit;
-    l1_norm_y += *yit;
+    const Out x = *xit;
+    const Out y = *yit;
+    result += std::sqrt(x * y);
+    l1_norm_x += x;
+    l1_norm_y += y;
   }
 
-  return finish_hellinger(result, l1_norm_x, l1_norm_y);
+  if constexpr (std::is_same_v<Out, float>) {
+    if (retry_hellinger_in_double(l1_norm_x, l1_norm_y,
+                                  std::distance(xbegin, xend))) {
+      return hellinger_score_as_float(
+          hellinger_impl<Log, double>(xbegin, xend, ybegin));
+    }
+  }
+  return Log ? finish_log_normalized_product(result, l1_norm_x, l1_norm_y)
+             : finish_hellinger(result, l1_norm_x, l1_norm_y);
+}
+
+template <typename Out, typename It>
+Out hellinger(const It xbegin, const It xend, const It ybegin) {
+  return hellinger_impl<false, Out>(xbegin, xend, ybegin);
 }
 
 template <typename Out, typename It>
 Out alternative_hellinger(const It xbegin, const It xend, const It ybegin) {
-  Out result = 0;
-  Out l1_norm_x = 0;
-  Out l1_norm_y = 0;
-
-  for (auto xit = xbegin, yit = ybegin; xit != xend; ++xit, ++yit) {
-    result += std::sqrt((*xit) * (*yit));
-    l1_norm_x += *xit;
-    l1_norm_y += *yit;
-  }
-
-  return finish_log_normalized_product(result, l1_norm_x, l1_norm_y);
+  return hellinger_impl<true, Out>(xbegin, xend, ybegin);
 }
 
 template <typename Out, typename It>
