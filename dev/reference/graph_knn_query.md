@@ -213,9 +213,11 @@ graph_knn_query(
   Euclidean distance about 4.88% larger (`sqrt(1.1) - 1`). With
   `use_alt_metric = FALSE` for the search or when building the index,
   the same value allows 10% more Euclidean distance. Larger values can
-  improve accuracy at the cost of more distance calculations. Use
-  `verbose = TRUE` to see the counts and `max_search_fraction` to limit
-  the work.
+  improve accuracy at the cost of more distance calculations. Set
+  `epsilon = 0` for greedy search. The search can explore the farthest
+  current neighbor if its distance is positive, but a new candidate must
+  be strictly closer to replace it. Use `verbose = TRUE` to see the
+  counts and `max_search_fraction` to limit the work.
 
 - max_search_fraction:
 
@@ -301,11 +303,11 @@ iris_ref_graph <- nnd_knn(iris_ref, k = 4)
 iris_query_nn <- graph_knn_query(iris_query, iris_ref, iris_ref_graph,
   k = 4, metric = "euclidean", verbose = TRUE
 )
-#> 05:03:18 Using alt metric 'sqeuclidean' for 'euclidean'
-#> 05:03:18 Initializing from random neighbors
-#> 05:03:18 Generating random k-nearest neighbor graph from reference with k = 4
-#> 05:03:18 Searching nearest neighbor graph with epsilon = 0.1 and max_search_fraction = 1
-#> 05:03:18 Finished
+#> 05:53:24 Using alt metric 'sqeuclidean' for 'euclidean'
+#> 05:53:24 Initializing from random neighbors
+#> 05:53:24 Generating random k-nearest neighbor graph from reference with k = 4
+#> 05:53:24 Searching nearest neighbor graph with epsilon = 0.1 and max_search_fraction = 1
+#> 05:53:24 Finished
 
 # A more complete example, converting the initial knn into a search graph
 # and using a filtered random projection forest to initialize the search

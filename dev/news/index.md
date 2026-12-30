@@ -2,6 +2,14 @@
 
 ## rnndescent (development version)
 
+- With `epsilon = 0`,
+  [`graph_knn_query()`](https://jlmelville.github.io/rnndescent/dev/reference/graph_knn_query.md)
+  and
+  [`rnnd_query()`](https://jlmelville.github.io/rnndescent/dev/reference/rnnd_query.md)
+  now explore neighbors at the current distance limit when it is
+  positive. Previously, with `k = 1` the search always returned its
+  starting point.
+
 - [`knn_components()`](https://jlmelville.github.io/rnndescent/dev/reference/knn_components.md)
   identifies connected groups in a neighbor graph.
   [`mutual_mask()`](https://jlmelville.github.io/rnndescent/dev/reference/mutual_mask.md)

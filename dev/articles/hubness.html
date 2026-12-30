@@ -817,7 +817,7 @@ off back-tracking (<code>epsilon = 0</code>):</p>
 <span>    epsilon <span class="op">=</span> <span class="fl">0</span></span>
 <span>  <span class="op">)</span></span>
 <span><span class="fu"><a href="../reference/neighbor_overlap.html">neighbor_overlap</a></span><span class="op">(</span><span class="va">g1000d_nnbf</span>, <span class="va">g1000d_nnd_search0</span>, k <span class="op">=</span> <span class="fl">15</span><span class="op">)</span></span>
-<span><span class="co">#&gt; [1] 0.8292667</span></span></code></pre></div>
+<span><span class="co">#&gt; [1] 0.8315333</span></span></code></pre></div>
 <p>but accuracies are now noticeably less improved. Using the search
 graph without back-tracking gives slightly better accuracies:</p>
 <div class="sourceCode" id="cb58"><pre class="downlit sourceCode r">
@@ -832,7 +832,7 @@ graph without back-tracking gives slightly better accuracies:</p>
 <span>    epsilon <span class="op">=</span> <span class="fl">0</span></span>
 <span>  <span class="op">)</span></span>
 <span><span class="fu"><a href="../reference/neighbor_overlap.html">neighbor_overlap</a></span><span class="op">(</span><span class="va">g1000d_nnbf</span>, <span class="va">g1000d_search0</span>, k <span class="op">=</span> <span class="fl">15</span><span class="op">)</span></span>
-<span><span class="co">#&gt; [1] 0.8493333</span></span></code></pre></div>
+<span><span class="co">#&gt; [1] 0.8515333</span></span></code></pre></div>
 <p>but it seems like some sort of back-tracking is to be recommended
 with this approach. The downside is that you could be searching through
 a large proportion of the dataset, in which case you would save time by

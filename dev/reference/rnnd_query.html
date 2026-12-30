@@ -130,8 +130,11 @@ so <code>epsilon = 0.1</code> (the default) allows an ordinary Euclidean distanc
 about 4.88% larger (<code>sqrt(1.1) - 1</code>). With <code>use_alt_metric = FALSE</code> for
 the search or when building the index, the same value allows 10% more
 Euclidean distance. Larger values can improve accuracy at the cost of
-more distance calculations. Use <code>verbose = TRUE</code> to see the counts and
-<code>max_search_fraction</code> to limit the work.</p></dd>
+more distance calculations. Set <code>epsilon = 0</code> for greedy search. The
+search can explore the farthest current neighbor if its distance is
+positive, but a new candidate must be strictly closer to replace it.
+Use <code>verbose = TRUE</code> to see the counts and <code>max_search_fraction</code> to
+limit the work.</p></dd>
 
 
 <dt id="arg-max-search-fraction">max_search_fraction<a class="anchor" aria-label="anchor" href="#arg-max-search-fraction"></a></dt>

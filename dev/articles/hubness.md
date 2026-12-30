@@ -1008,7 +1008,7 @@ g1000d_nnd_search0 <-
     epsilon = 0
   )
 neighbor_overlap(g1000d_nnbf, g1000d_nnd_search0, k = 15)
-#> [1] 0.8292667
+#> [1] 0.8315333
 ```
 
 but accuracies are now noticeably less improved. Using the search graph
@@ -1027,7 +1027,7 @@ g1000d_search0 <-
     epsilon = 0
   )
 neighbor_overlap(g1000d_nnbf, g1000d_search0, k = 15)
-#> [1] 0.8493333
+#> [1] 0.8515333
 ```
 
 but it seems like some sort of back-tracking is to be recommended with

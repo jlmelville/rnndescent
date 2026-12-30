@@ -270,8 +270,14 @@ distance: <code>epsilon = 0.1</code> allows a squared distance 10%
 larger, or an ordinary distance about 4.88% larger. With
 <code>use_alt_metric = FALSE</code>, the same setting allows an ordinary
 Euclidean distance 10% larger. Other internal transformations do not all
-give the same percentage on the returned distance scale. Setting
-<code>epsilon = 0</code> gives a pure greedy search.</p>
+give the same percentage on the returned distance scale.</p>
+<p>Set <code>epsilon = 0</code> for a greedy search. Suppose you’re
+looking for just one neighbor and the starting point is at distance 1
+from your query. The search examines the neighbors of that point. If the
+closest of them is at distance 0.5 from the query, the search continues
+from there. If the best it can do is another point at distance 1, it
+stops. To return the starting points without exploring the graph, set
+<code>max_search_fraction = 0</code>.</p>
 <p>It’s hard to give a general rule for what value to set, because it’s
 highly dependent on the distribution of distances in the dataset and
 that is determined by the distance metric and the dimensionality of the
