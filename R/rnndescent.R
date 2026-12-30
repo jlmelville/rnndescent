@@ -1836,10 +1836,11 @@ random_knn_query <-
 #'   `dgCMatrix` format.
 #'   Numeric feature values must be finite: `NA`, `NaN`, `Inf` and `-Inf`
 #'   are not allowed.
-#' @param reference_graph Search graph of the `reference` data. A neighbor
-#'   graph, such as that output from [nnd_knn()] can be used, but
-#'   preferably a suitably prepared sparse search graph should be used, such as
-#'   that output by [prepare_search_graph()].
+#' @param reference_graph Search graph of the `reference` data. Pass the
+#'   result of [prepare_search_graph()] directly. You can also use a neighbor
+#'   list from [nnd_knn()] or a square `dgCMatrix` with the outgoing neighbors
+#'   of observation `i` in column `i`. To convert a list to this format, use
+#'   `knn_to_sparse(graph, transpose = TRUE)`.
 #' @param k Number of nearest neighbors to return. Optional if `init` is
 #'   specified.
 #' @template metric
@@ -2256,8 +2257,10 @@ graph_knn_query_impl <- function(
 #'   Numeric feature values must be finite: `NA`, `NaN`, `Inf` and `-Inf`
 #'   are not allowed.
 #' @param graph Neighbor graph for `data`, either a list with `n` by `k`
-#'   matrices `idx` and `dist` or a square sparse distance matrix as returned
-#'   by [knn_to_sparse()]. Rows and neighbor IDs refer to the same observations.
+#'   matrices `idx` and `dist` or a square `dgCMatrix` of distances. The
+#'   outgoing neighbors of observation `i` belong in row `i` of the list
+#'   matrices or column `i` of the sparse matrix. To convert a list, use
+#'   [knn_to_sparse()] with `transpose = TRUE`.
 #' @template metric
 #' @param use_alt_metric If `TRUE`, use alternative scores such as squared
 #'   Euclidean distance internally and return distances in the requested metric.
@@ -2272,7 +2275,7 @@ graph_knn_query_impl <- function(
 #' @param pruning_degree_multiplier Positive multiplier controlling the
 #'   maximum number of outgoing edges per observation. The limit is
 #'   `max(1, round(k * pruning_degree_multiplier))`, where `k` is the input
-#'   list width or the mean number of stored entries per sparse matrix row.
+#'   list width or the mean number of stored entries per sparse matrix column.
 #'   The closest neighbors in the merged graph are retained, regardless of
 #'   edge direction before merging. Set to `NULL` or `Inf` to skip this limit.
 #' @param prune_reverse If `TRUE`, also apply the degree limit before pruning
@@ -2286,8 +2289,9 @@ graph_knn_query_impl <- function(
 #'   internally your data will be converted to column storage. Passing it
 #'   already column-oriented will save some memory and (a small amount of) CPU
 #'   usage.
-#' @return a search graph for `data` based on `graph`, represented as a sparse
-#'   matrix, suitable for use with [graph_knn_query()].
+#' @return A sparse `dgCMatrix` with the outgoing neighbors of observation
+#'   `i` in column `i`. Pass this matrix directly to [graph_knn_query()].
+#'   To count incoming edges with [k_occur()], transpose it first.
 #' @examples
 #' # 100 reference iris items
 #' iris_ref <- iris[iris$Species %in% c("setosa", "versicolor"), ]

@@ -31,8 +31,10 @@ Numeric feature values must be finite: \code{NA}, \code{NaN}, \code{Inf} and \co
 are not allowed.}
 
 \item{graph}{Neighbor graph for \code{data}, either a list with \code{n} by \code{k}
-matrices \code{idx} and \code{dist} or a square sparse distance matrix as returned
-by \code{\link[=knn_to_sparse]{knn_to_sparse()}}. Rows and neighbor IDs refer to the same observations.}
+matrices \code{idx} and \code{dist} or a square \code{dgCMatrix} of distances. The
+outgoing neighbors of observation \code{i} belong in row \code{i} of the list
+matrices or column \code{i} of the sparse matrix. To convert a list, use
+\code{\link[=knn_to_sparse]{knn_to_sparse()}} with \code{transpose = TRUE}.}
 
 \item{metric}{Type of distance calculation to use. One of:
 \itemize{
@@ -111,7 +113,7 @@ remove all such candidates, or \code{0} or \code{NULL} to skip this step.}
 \item{pruning_degree_multiplier}{Positive multiplier controlling the
 maximum number of outgoing edges per observation. The limit is
 \code{max(1, round(k * pruning_degree_multiplier))}, where \code{k} is the input
-list width or the mean number of stored entries per sparse matrix row.
+list width or the mean number of stored entries per sparse matrix column.
 The closest neighbors in the merged graph are retained, regardless of
 edge direction before merging. Set to \code{NULL} or \code{Inf} to skip this limit.}
 
@@ -131,8 +133,9 @@ already column-oriented will save some memory and (a small amount of) CPU
 usage.}
 }
 \value{
-a search graph for \code{data} based on \code{graph}, represented as a sparse
-matrix, suitable for use with \code{\link[=graph_knn_query]{graph_knn_query()}}.
+A sparse \code{dgCMatrix} with the outgoing neighbors of observation
+\code{i} in column \code{i}. Pass this matrix directly to \code{\link[=graph_knn_query]{graph_knn_query()}}.
+To count incoming edges with \code{\link[=k_occur]{k_occur()}}, transpose it first.
 }
 \description{
 Create a graph using existing nearest neighbor data to balance search

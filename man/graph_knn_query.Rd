@@ -44,10 +44,11 @@ orientation as \code{reference}. Possible formats are \code{\link[base:data.fram
 Numeric feature values must be finite: \code{NA}, \code{NaN}, \code{Inf} and \code{-Inf}
 are not allowed.}
 
-\item{reference_graph}{Search graph of the \code{reference} data. A neighbor
-graph, such as that output from \code{\link[=nnd_knn]{nnd_knn()}} can be used, but
-preferably a suitably prepared sparse search graph should be used, such as
-that output by \code{\link[=prepare_search_graph]{prepare_search_graph()}}.}
+\item{reference_graph}{Search graph of the \code{reference} data. Pass the
+result of \code{\link[=prepare_search_graph]{prepare_search_graph()}} directly. You can also use a neighbor
+list from \code{\link[=nnd_knn]{nnd_knn()}} or a square \code{dgCMatrix} with the outgoing neighbors
+of observation \code{i} in column \code{i}. To convert a list to this format, use
+\code{knn_to_sparse(graph, transpose = TRUE)}.}
 
 \item{k}{Number of nearest neighbors to return. Optional if \code{init} is
 specified.}

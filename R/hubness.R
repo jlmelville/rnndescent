@@ -25,17 +25,18 @@
 #'   missing neighbors. Use 0 for a missing neighbor in place of `NA`.
 #'   For query results such as those from [graph_knn_query()], labels refer
 #'   to the reference data and can exceed the number of rows in `idx`.
-#'   You can also supply a sparse graph from [prepare_search_graph()].
+#'   For a sparse graph, use one row per observation or query and one
+#'   column per reference observation, as returned by [knn_to_sparse()].
+#'   Each stored entry counts, including a distance of zero. A search graph
+#'   from [prepare_search_graph()] stores outgoing neighbors in columns.
+#'   Use `k_occur(Matrix::t(search_graph))` to count incoming edges.
 #' @param k The number of closest neighbors to use. Must be between 1 and the
 #'   number of columns in `idx`. By default, all columns of `idx` are
 #'   used. Ignored if `idx` is sparse.
-#' @param include_self logical indicating whether the label `i` in
-#'   `idx` is considered to be a valid neighbor when found in row `i`.
-#'   By default this is `TRUE`. This can be set to `FALSE` when the
-#'   labels in `idx` refer to the row indices of `idx`, as in the
-#'   case of results from [nnd_knn()]. In this case you may not want
-#'   to consider the trivial case of an object being a neighbor of itself. In
-#'   all other cases leave this set to `TRUE`.
+#' @param include_self If `FALSE`, exclude neighbor `i` from row `i` (the
+#'   diagonal of a sparse graph). Other observations at distance zero still
+#'   count. Leave this set to `TRUE` when queries and references are different
+#'   datasets.
 #' @param n_reference Number of reference observations. Supply this to include
 #'   zero counts for observations beyond the largest neighbor index. It must be
 #'   a nonnegative integer at least as large as every index in `idx`, even in
@@ -80,13 +81,13 @@ k_occur <- function(idx, k = NULL, include_self = TRUE, n_reference = NULL) {
     if (!is.null(n_reference) && n_reference != ncol(idx)) {
       stop("n_reference must equal the number of columns in the sparse graph")
     }
-    counts <- tabulate(Matrix::t(idx)@i + 1L, nbins = ncol(idx))
+    # Count each stored position once, including zero distances.
+    graph <- methods::as(idx, "CsparseMatrix")
+    pattern <- methods::as(graph, "nMatrix")
+    counts <- as.integer(Matrix::colSums(pattern))
     if (!include_self) {
-      diag_n <- min(dim(idx))
-      if (diag_n > 0) {
-        counts[seq_len(diag_n)] <- counts[seq_len(diag_n)] -
-          as.integer(Matrix::diag(idx) != 0)
-      }
+      self <- which(Matrix::diag(pattern))
+      counts[self] <- counts[self] - 1L
     }
     return(counts)
   }

@@ -12,7 +12,10 @@ knn_to_sparse(graph, n_reference = nrow(graph$idx), transpose = FALSE)
 \item{n_reference}{Number of reference observations. Supply this explicitly
 for query results when the reference size differs from the number of rows.}
 
-\item{transpose}{Whether to put reference observations in rows.}
+\item{transpose}{Whether to put reference observations in rows. Use the
+default for \code{\link[=k_occur]{k_occur()}}. Set \code{transpose = TRUE} for a graph you will
+pass to \code{\link[=prepare_search_graph]{prepare_search_graph()}} or \code{\link[=graph_knn_query]{graph_knn_query()}}. Both expect
+the outgoing neighbors of each observation in a column.}
 }
 \value{
 A numeric \code{dgCMatrix} of distances.

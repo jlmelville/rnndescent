@@ -272,6 +272,29 @@ test_that("explicit zeros are preserved", {
   expect_true(sg_0[10, 3] > 0)
 })
 
+test_that("sparse search graphs store outgoing neighbors in columns", {
+  data <- rbind(c(0, 0), c(0, 1), c(1, 2), c(3, 0))
+  graph <- brute_force_knn(data, k = 3)
+  sparse <- knn_to_sparse(graph, transpose = TRUE)
+  expect_equal(
+    prepare_search_graph(data, sparse),
+    prepare_search_graph(data, graph)
+  )
+
+  # Starting at 1, only the forward edges 1 -> 2 -> 3 reach the closest point.
+  chain <- list(idx = matrix(c(2L, 3L, 2L)), dist = matrix(1, 3))
+  for (input in list(chain, knn_to_sparse(chain, transpose = TRUE))) {
+    result <- graph_knn_query(
+      query = matrix(0),
+      reference = matrix(3:1),
+      reference_graph = input,
+      k = 1,
+      init = matrix(1L)
+    )
+    expect_equal(result$idx, matrix(3L))
+  }
+})
+
 test_that("degree pruning keeps the closest outgoing edge", {
   data <- matrix(c(0, 9, 2, 5), ncol = 1)
   graph <- Matrix::sparseMatrix(
@@ -316,6 +339,7 @@ test_that("prepare_search_graph caps equal-distance outgoing neighbors", {
     )
     # The result is transposed: each column holds one outgoing neighbor list.
     expect_equal(as.integer(Matrix::colSums(prepared != 0)), rep(2L, 5))
+    expect_identical(k_occur(Matrix::t(prepared)), c(4L, 4L, 2L, 0L, 0L))
     expect_equal(
       lapply(seq_len(5), function(i) which(prepared[, i] != 0)),
       expected_neighbors

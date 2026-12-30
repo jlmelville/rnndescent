@@ -59,10 +59,31 @@ test_that("empty queries and missing neighbors preserve the reference size", {
   expect_identical(k_occur(missing, n_reference = 0), integer())
 })
 
-test_that("k-occurrence of sparse graph", {
+test_that("sparse and list graphs agree when excluding zero-distance self edges", {
   rnbrs_sparse <- knn_to_sparse(rnbrs)
-  expect_equal(k_occur(rnbrs_sparse), hub10)
-  expect_equal(k_occur(rnbrs_sparse, include_self = FALSE), hub10)
+  expect_identical(k_occur(rnbrs_sparse), hub10)
+  expect_identical(
+    k_occur(rnbrs_sparse, include_self = FALSE),
+    k_occur(rnbrs, include_self = FALSE)
+  )
+})
+
+test_that("sparse counts keep zero-distance neighbors and empty columns", {
+  # The two triplets at (1, 1) represent one self edge. Rows 1 and 2 coincide.
+  for (repr in c("C", "R", "T")) {
+    graph <- Matrix::sparseMatrix(
+      i = c(1L, 1L, 1L, 2L, 3L),
+      j = c(1L, 1L, 2L, 1L, 4L),
+      x = c(0, 0, 0, 0, 1),
+      dims = c(3L, 5L),
+      repr = repr
+    )
+    expect_identical(k_occur(graph), c(2L, 1L, 0L, 1L, 0L))
+    expect_identical(
+      k_occur(graph, include_self = FALSE),
+      c(1L, 1L, 0L, 1L, 0L)
+    )
+  }
 })
 
 test_that("sparse k-occurrence preserves anti-hubs and self handling", {

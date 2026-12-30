@@ -11,7 +11,10 @@
 #' @param graph A neighbor graph containing `idx` and `dist` matrices.
 #' @param n_reference Number of reference observations. Supply this explicitly
 #'   for query results when the reference size differs from the number of rows.
-#' @param transpose Whether to put reference observations in rows.
+#' @param transpose Whether to put reference observations in rows. Use the
+#'   default for [k_occur()]. Set `transpose = TRUE` for a graph you will
+#'   pass to [prepare_search_graph()] or [graph_knn_query()]. Both expect
+#'   the outgoing neighbors of each observation in a column.
 #' @return A numeric `dgCMatrix` of distances.
 #' @examples
 #' graph <- brute_force_knn(iris[1:8, 1:4], k = 5)

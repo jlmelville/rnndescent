@@ -13,19 +13,20 @@ R's integer range. Labels start at 1. Zero and negative values mark
 missing neighbors. Use 0 for a missing neighbor in place of \code{NA}.
 For query results such as those from \code{\link[=graph_knn_query]{graph_knn_query()}}, labels refer
 to the reference data and can exceed the number of rows in \code{idx}.
-You can also supply a sparse graph from \code{\link[=prepare_search_graph]{prepare_search_graph()}}.}
+For a sparse graph, use one row per observation or query and one
+column per reference observation, as returned by \code{\link[=knn_to_sparse]{knn_to_sparse()}}.
+Each stored entry counts, including a distance of zero. A search graph
+from \code{\link[=prepare_search_graph]{prepare_search_graph()}} stores outgoing neighbors in columns.
+Use \code{k_occur(Matrix::t(search_graph))} to count incoming edges.}
 
 \item{k}{The number of closest neighbors to use. Must be between 1 and the
 number of columns in \code{idx}. By default, all columns of \code{idx} are
 used. Ignored if \code{idx} is sparse.}
 
-\item{include_self}{logical indicating whether the label \code{i} in
-\code{idx} is considered to be a valid neighbor when found in row \code{i}.
-By default this is \code{TRUE}. This can be set to \code{FALSE} when the
-labels in \code{idx} refer to the row indices of \code{idx}, as in the
-case of results from \code{\link[=nnd_knn]{nnd_knn()}}. In this case you may not want
-to consider the trivial case of an object being a neighbor of itself. In
-all other cases leave this set to \code{TRUE}.}
+\item{include_self}{If \code{FALSE}, exclude neighbor \code{i} from row \code{i} (the
+diagonal of a sparse graph). Other observations at distance zero still
+count. Leave this set to \code{TRUE} when queries and references are different
+datasets.}
 
 \item{n_reference}{Number of reference observations. Supply this to include
 zero counts for observations beyond the largest neighbor index. It must be

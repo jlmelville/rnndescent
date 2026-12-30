@@ -190,7 +190,7 @@ when available.}
 \item{pruning_degree_multiplier}{Positive multiplier controlling the
 maximum number of outgoing edges per observation. The limit is
 \code{max(1, round(k * pruning_degree_multiplier))}, where \code{k} is the input
-list width or the mean number of stored entries per sparse matrix row.
+list width or the mean number of stored entries per sparse matrix column.
 The closest neighbors in the merged graph are retained, regardless of
 edge direction before merging. Set to \code{NULL} or \code{Inf} to skip this limit.}
 
