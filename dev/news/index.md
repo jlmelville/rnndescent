@@ -2,6 +2,15 @@
 
 ## rnndescent (development version)
 
+- Random projection trees now give every pair of distinct observations
+  in a node the same chance of defining the split. Rebuilding a forest
+  or a tree-initialized neighbor graph can give different results with
+  the same seed. Saved forests and indexes remain usable without
+  rebuilding. Using trees to initialize NN-Descent can also change which
+  random numbers R draws next. If a later step needs reproducible draws,
+  call [`set.seed()`](https://rdrr.io/r/base/Random.html) again before
+  it.
+
 - With `epsilon = 0`,
   [`graph_knn_query()`](https://jlmelville.github.io/rnndescent/dev/reference/graph_knn_query.md)
   and

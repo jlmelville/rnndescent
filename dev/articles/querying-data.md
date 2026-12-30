@@ -433,7 +433,7 @@ pruning.](querying-data_files/figure-html/iris-search-graph-histogram-1.png)
 ``` r
 
 range(search_graph_edges)
-#> [1]  8 17
+#> [1]  8 18
 ```
 
 We can pass this matrix directly to

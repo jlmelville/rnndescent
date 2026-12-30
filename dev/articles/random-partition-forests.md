@@ -46,7 +46,8 @@ differences between the various tree-based methods.
 
 For a random partition tree we:
 
-1.  Select two points at random.
+1.  Sample two observations uniformly without replacement from the
+    current node.
 2.  Calculate the mid-point between those two points.
 
 Use the line between the two points as the normal to a hyperplane
@@ -60,9 +61,8 @@ is on and assigning data to the child nodes on that basis.
 
 ### From Trees to Forests
 
-A random partition forest is just a collection of random partition
-trees. Because of the random nature of the trees, they will all be
-different.
+A random partition forest is a collection of trees built with
+independent random choices.
 
 ## Build a Forest
 
@@ -117,11 +117,13 @@ Some options at your disposal:
   data to the sides of the hyperplane is calculated. We’ll discuss this
   below.
 
-The forest that is returned is just an R list, so you can save it and
-load it with `saveRDS` and `readRDS` without issue. But it’s not
-something you will want to inspect and definitely don’t modify it. It’s
-mainly useful for passing to other functions, like the one we will talk
-about next.
+When the sampling algorithm changes between versions, rebuilding with
+the same seed can give you different neighbors. Changing just one pair
+can change both child nodes and all the splits below them. To reuse the
+same splits, save the forest with
+[`saveRDS()`](https://rdrr.io/r/base/readRDS.html) and load it with
+[`readRDS()`](https://rdrr.io/r/base/readRDS.html). Keep the original
+reference data in the same order for queries.
 
 ## Finding Nearest Neighbors
 

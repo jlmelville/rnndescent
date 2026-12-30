@@ -133,7 +133,8 @@ differences between the various tree-based methods.</p>
 </h3>
 <p>For a random partition tree we:</p>
 <ol style="list-style-type: decimal">
-<li>Select two points at random.</li>
+<li>Sample two observations uniformly without replacement from the
+current node.</li>
 <li>Calculate the mid-point between those two points.</li>
 </ol>
 <p>Use the line between the two points as the normal to a hyperplane
@@ -147,9 +148,8 @@ point is on and assigning data to the child nodes on that basis.</p>
 <div class="section level3">
 <h3 id="from-trees-to-forests">From Trees to Forests<a class="anchor" aria-label="anchor" href="#from-trees-to-forests"></a>
 </h3>
-<p>A random partition forest is just a collection of random partition
-trees. Because of the random nature of the trees, they will all be
-different.</p>
+<p>A random partition forest is a collection of trees built with
+independent random choices.</p>
 </div>
 </div>
 <div class="section level2">
@@ -207,11 +207,12 @@ leaf size being larger than <code>leaf_size</code>.</li>
 assignment of data to the sides of the hyperplane is calculated. We’ll
 discuss this below.</li>
 </ul>
-<p>The forest that is returned is just an R list, so you can save it and
-load it with <code>saveRDS</code> and <code>readRDS</code> without
-issue. But it’s not something you will want to inspect and definitely
-don’t modify it. It’s mainly useful for passing to other functions, like
-the one we will talk about next.</p>
+<p>When the sampling algorithm changes between versions, rebuilding with
+the same seed can give you different neighbors. Changing just one pair
+can change both child nodes and all the splits below them. To reuse the
+same splits, save the forest with <code><a href="https://rdrr.io/r/base/readRDS.html" class="external-link">saveRDS()</a></code> and load it
+with <code><a href="https://rdrr.io/r/base/readRDS.html" class="external-link">readRDS()</a></code>. Keep the original reference data in the
+same order for queries.</p>
 </div>
 <div class="section level2">
 <h2 id="finding-nearest-neighbors">Finding Nearest Neighbors<a class="anchor" aria-label="anchor" href="#finding-nearest-neighbors"></a>

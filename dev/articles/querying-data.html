@@ -477,7 +477,7 @@ each column gives us the out-degree.</p>
 <p><img src="querying-data_files/figure-html/iris-search-graph-histogram-1.png" class="r-plt" alt="Histogram of the number of outgoing edges per iris observation after pruning." width="700"></p>
 <div class="sourceCode" id="cb15"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/range.html" class="external-link">range</a></span><span class="op">(</span><span class="va">search_graph_edges</span><span class="op">)</span></span>
-<span><span class="co">#&gt; [1]  8 17</span></span></code></pre></div>
+<span><span class="co">#&gt; [1]  8 18</span></span></code></pre></div>
 <p>We can pass this matrix directly to <code><a href="../reference/graph_knn_query.html">graph_knn_query()</a></code>.
 To count incoming edges instead, use
 <code>k_occur(Matrix::t(iris_search_graph))</code> as in the <a href="hubness.html">hubness vignette</a>.</p>
