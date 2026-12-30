@@ -1,5 +1,9 @@
 # rnndescent (development version)
 
+* With `epsilon = 0`, `graph_knn_query()` and `rnnd_query()` now explore
+  neighbors at the current distance limit when it is positive. Previously,
+  with `k = 1` the search always returned its starting point.
+
 * `knn_components()` identifies connected groups in a neighbor graph.
   `mutual_mask()` selects reciprocal neighbors and can retain a minimum
   number of neighbors per row. Use `component_links()` with neighbor lists

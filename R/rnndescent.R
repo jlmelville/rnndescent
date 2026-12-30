@@ -1881,8 +1881,11 @@ random_knn_query <-
 #'   about 4.88% larger (`sqrt(1.1) - 1`). With `use_alt_metric = FALSE` for
 #'   the search or when building the index, the same value allows 10% more
 #'   Euclidean distance. Larger values can improve accuracy at the cost of
-#'   more distance calculations. Use `verbose = TRUE` to see the counts and
-#'   `max_search_fraction` to limit the work.
+#'   more distance calculations. Set `epsilon = 0` for greedy search. The
+#'   search can explore the farthest current neighbor if its distance is
+#'   positive, but a new candidate must be strictly closer to replace it.
+#'   Use `verbose = TRUE` to see the counts and `max_search_fraction` to
+#'   limit the work.
 #' @param max_search_fraction Maximum fraction of reference observations to
 #'   score per query during graph traversal. The default is 1. At 0, the
 #'   search returns the starting neighbors. Finding those starting neighbors

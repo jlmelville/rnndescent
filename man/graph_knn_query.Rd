@@ -150,8 +150,11 @@ so \code{epsilon = 0.1} (the default) allows an ordinary Euclidean distance
 about 4.88\% larger (\code{sqrt(1.1) - 1}). With \code{use_alt_metric = FALSE} for
 the search or when building the index, the same value allows 10\% more
 Euclidean distance. Larger values can improve accuracy at the cost of
-more distance calculations. Use \code{verbose = TRUE} to see the counts and
-\code{max_search_fraction} to limit the work.}
+more distance calculations. Set \code{epsilon = 0} for greedy search. The
+search can explore the farthest current neighbor if its distance is
+positive, but a new candidate must be strictly closer to replace it.
+Use \code{verbose = TRUE} to see the counts and \code{max_search_fraction} to
+limit the work.}
 
 \item{max_search_fraction}{Maximum fraction of reference observations to
 score per query during graph traversal. The default is 1. At 0, the

@@ -116,8 +116,12 @@ void non_search_query(NNHeap<Out, Idx> &current_graph,
     while (!seed_set.empty() &&
            n_searches_for_query < max_distance_calculations) {
       auto vertex = seed_set.pop();
-      auto d_vertex = vertex.first;
-      if (static_cast<double>(d_vertex) >= distance_bound) {
+      const double d_vertex = static_cast<double>(vertex.first);
+      // In greedy search a point at the bound can lead to a closer neighbor.
+      // With k = 1 the only starting point is always at the bound.
+      const bool expand_at_bound = epsilon == 0.0 && distance_bound > 0.0;
+      if (expand_at_bound ? d_vertex > distance_bound
+                          : d_vertex >= distance_bound) {
         break;
       }
       auto vertex_idx = vertex.second;

@@ -31,6 +31,61 @@ test_that("epsilon applies to the internal distance in both query APIs", {
   check_search(TRUE, 0.21, 3L)
 })
 
+test_that("greedy search follows improvements within the traversal budget", {
+  # The only route from the starting point to point 3 goes through point 2.
+  graph <- Matrix::sparseMatrix(i = 2:3, j = 1:2, x = 1, dims = c(3, 3))
+  search <- function(x, alt, budget = 3, verbose = FALSE) {
+    graph_knn_query(
+      matrix(0),
+      matrix(x),
+      graph,
+      k = 1,
+      init = matrix(1L),
+      epsilon = 0,
+      use_alt_metric = alt,
+      max_search_fraction = budget / length(x),
+      verbose = verbose
+    )
+  }
+
+  for (alt in c(FALSE, TRUE)) {
+    x <- c(1, 0.5, 0.1)
+    for (budget in 0:2) {
+      result <- search(x, alt, budget)
+      expect_equal(result$idx[1], budget + 1L)
+      expect_equal(result$dist[1], x[budget + 1L], tolerance = 1e-6)
+    }
+    # A newly encountered tie cannot replace point 1 or lead on to point 3.
+    expect_equal(search(c(1, -1, 0.1), alt)$idx[1], 1L)
+  }
+
+  # An exact match leaves no room for improvement.
+  msg <- capture_everything(search(c(0, 1, 2), TRUE, verbose = TRUE))
+  expect_match(msg, "max distance calculation = 0 ")
+})
+
+test_that("only greedy search expands queued neighbors at the bound", {
+  # Each starting point has its own route to a closer neighbor.
+  graph <- Matrix::sparseMatrix(i = 3:4, j = 1:2, x = 1, dims = c(4, 4))
+  search <- function(x, epsilon) {
+    graph_knn_query(
+      matrix(0),
+      matrix(x),
+      graph,
+      k = 2,
+      init = matrix(1:2, nrow = 1),
+      epsilon = epsilon,
+      use_alt_metric = FALSE
+    )
+  }
+
+  # Both tied starting points must be explored, in either order.
+  expect_equal(search(c(3, -3, 2, -1), 0)$idx, rbind(4:3))
+  # After visiting point 3, the bound is 4 * 1.25 = 5, exactly point 2's
+  # distance. With positive epsilon, point 2 must stay unexplored.
+  expect_equal(search(c(4, 5, 2, 1), 0.25)$idx, rbind(c(3L, 1L)))
+})
+
 test_that("pruning controls are checked before graph construction or random draws", {
   data <- matrix(seq_len(24), ncol = 2)
   graph <- brute_force_knn(data, k = 3)
