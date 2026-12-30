@@ -1,5 +1,13 @@
 # rnndescent (development version)
 
+* Random projection trees now give every pair of distinct observations in
+  a node the same chance of defining the split. Rebuilding a forest or a
+  tree-initialized neighbor graph can give different results with the same
+  seed. Saved forests and indexes remain usable without rebuilding.
+  Using trees to initialize NN-Descent can also change which random numbers
+  R draws next. If a later step needs reproducible draws, call `set.seed()`
+  again before it.
+
 * With `epsilon = 0`, `graph_knn_query()` and `rnnd_query()` now explore
   neighbors at the current distance limit when it is positive. Previously,
   with `k = 1` the search always returned its starting point.

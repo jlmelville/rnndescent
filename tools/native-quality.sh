@@ -187,7 +187,7 @@ for compiler in "${compilers[@]}"; do
   if [[ $compiler == clang++ ]]; then
     compiler_test_flags+=(-stdlib=libc++)
   fi
-  for native_test in nngraph nnd-route tauprng; do
+  for native_test in nngraph nnd-route rptree tauprng; do
     test_executable="$scratch_dir/test-$native_test-$compiler"
     "$compiler" "${compiler_test_flags[@]}" "tools/test-$native_test.cpp" -o "$test_executable"
     "$test_executable"

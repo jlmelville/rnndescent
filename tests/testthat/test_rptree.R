@@ -937,6 +937,23 @@ test_that("explicit and implicit RP margins reproduce expected results", {
   expect_equal(rpe_knn$dist, rpi_knn$dist)
 })
 
+test_that("RP splits replace only a colliding second pivot", {
+  root_pivots <- function(seed) {
+    set.seed(seed)
+    forest <- rpf_build(
+      matrix(1:4, ncol = 1),
+      n_trees = 1,
+      leaf_size = 3,
+      margin = "implicit"
+    )
+    forest$trees[[1]]$normal_indices[1, ]
+  }
+
+  # The zero-based draws are (0, 0) and (0, 1), respectively.
+  expect_identical(root_pivots(3L), c(0L, 3L))
+  expect_identical(root_pivots(1L), c(0L, 1L))
+})
+
 test_that("implicit RP forests and queries match expected results", {
   # fmt: skip
   expected_rpfi_index <- list(

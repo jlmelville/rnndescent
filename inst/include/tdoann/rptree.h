@@ -148,7 +148,9 @@ std::pair<Idx, Idx> select_random_points(const std::vector<Idx> &indices,
   Idx left_index = rng.rand_int(n_points);
   Idx right_index = rng.rand_int(n_points - 1);
   if (left_index == right_index) {
-    ++right_index;
+    // The second draw omits the last position. Use it only on a collision
+    // so every position except the first pivot is reachable exactly once.
+    right_index = static_cast<Idx>(n_points - 1);
   }
 
   return {left_index, right_index};
