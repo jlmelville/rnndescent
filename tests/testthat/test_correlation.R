@@ -197,25 +197,28 @@ test_that("correlation separates a small change from an exact match", {
   }
 })
 
-test_that("correlation rejects anticorrelated rows during graph traversal", {
+test_that("correlation centers each query independently during traversal", {
   x <- 1e7 + rep(0:1, 128)
   z <- rep(c(0, 0, 1, 1), 64)
-  # Start at an orthogonal row. Every new candidate is anticorrelated.
+  query <- rbind(x, 2 * rep(1:0, 128), rep(0.1, length(x)))
+  # All start at distance one. The same candidates are anticorrelated
+  # with the first query, parallel to the second and tied for the third.
+  start <- matrix(1L, nrow(query), 1)
   for (n in 5:8) {
     graph <- list(
       idx = matrix(rep(seq_len(n), each = n), n),
       dist = 1 - diag(n)
     )
     g <- graph_knn_query(
-      rbind(x),
+      query,
       rbind(z, matrix(rev(x), n - 1, length(x), byrow = TRUE)),
       graph,
       k = 1,
       metric = "correlation",
-      init = list(idx = matrix(1L), dist = matrix(1))
+      init = list(idx = start, dist = start)
     )
     expect_equal(g$idx[1], 1L)
-    expect_equal(g$dist[1], 1)
+    expect_equal(as.vector(g$dist), c(1, 0, 1))
   }
 })
 

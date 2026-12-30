@@ -21,11 +21,14 @@
 
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <iomanip>
 #include <ios>
+#include <limits>
+#include <numeric>
 #include <sstream>
 #include <string>
 #include <type_traits>
@@ -188,10 +191,121 @@ struct SharedQueryFour {
   }
 };
 
+// All candidates for a query share its center and norm. Keep the original
+// coordinates for the forest and subtract both means in double precision.
+class CorrelationQuery final : public tdoann::BaseDistance<float, uint32_t> {
+  struct Moments {
+    double mean;
+    double norm;
+  };
+
+  struct ReferenceMean {
+    std::atomic<double> value{std::numeric_limits<double>::quiet_NaN()};
+  };
+
+  using Iterator = QueryDistance::Iterator;
+  Iterator reference;
+  Iterator query;
+  std::size_t n_reference;
+  std::ptrdiff_t dimension;
+  std::vector<Moments> queries;
+  mutable std::vector<ReferenceMean> reference_means;
+
+  // Use the same reduction order for whole batches and scalar remainders.
+  template <std::size_t N>
+  auto score(uint32_t row, const std::array<uint32_t, N> &targets) const
+      -> std::array<float, N> {
+    const auto x = query + row * dimension;
+    const auto &q = queries[row];
+    std::array<Iterator, N> ys;
+    for (std::size_t lane = 0; lane < N; ++lane) {
+      ys[lane] = reference + targets[lane] * dimension;
+    }
+    // Make the independent loads visible together for vectorization.
+    const auto load = [&](std::ptrdiff_t j) {
+      if constexpr (N == 1) {
+        return std::array<float, 1>{ys[0][j]};
+      } else {
+        return QueryKernel::Distances{ys[0][j], ys[1][j], ys[2][j], ys[3][j]};
+      }
+    };
+    // Each value stands alone. Concurrent misses can recompute the same
+    // mean without waiting or changing the reduction order.
+    std::array<double, N> means, norms{}, products{};
+    bool ready = true;
+    for (std::size_t lane = 0; lane < N; ++lane) {
+      means[lane] =
+          reference_means[targets[lane]].value.load(std::memory_order_relaxed);
+      ready = ready && !std::isnan(means[lane]);
+    }
+    if (!ready) {
+      means.fill(0);
+      for (std::ptrdiff_t j = 0; j < dimension; ++j) {
+        const auto values = load(j);
+        for (std::size_t lane = 0; lane < N; ++lane) {
+          means[lane] += values[lane];
+        }
+      }
+      for (std::size_t lane = 0; lane < N; ++lane) {
+        means[lane] /= static_cast<double>(dimension);
+        reference_means[targets[lane]].value.store(means[lane],
+                                                   std::memory_order_relaxed);
+      }
+    }
+    for (std::ptrdiff_t j = 0; j < dimension; ++j) {
+      const double dx = x[j] - q.mean;
+      const auto values = load(j);
+      for (std::size_t lane = 0; lane < N; ++lane) {
+        const double dy = values[lane] - means[lane];
+        norms[lane] += dy * dy;
+        products[lane] += dx * dy;
+      }
+    }
+    std::array<float, N> result;
+    for (std::size_t lane = 0; lane < N; ++lane) {
+      result[lane] = tdoann::same_finite_row(x, x + dimension, ys[lane])
+                         ? 0
+                         : static_cast<float>(tdoann::finish_correlation(
+                               products[lane], q.norm, norms[lane]));
+    }
+    return result;
+  }
+
+public:
+  CorrelationQuery(const QueryDistance &distance, std::size_t ndim)
+      : reference(distance.get_x(0)), query(distance.get_y(0)),
+        n_reference(distance.get_nx()),
+        dimension(static_cast<std::ptrdiff_t>(ndim)),
+        queries(distance.get_ny()), reference_means(n_reference) {
+    auto x = query;
+    for (auto &q : queries) {
+      q.mean = std::accumulate(x, x + dimension, 0.0) /
+               static_cast<double>(dimension);
+      q.norm = 0;
+      for (std::ptrdiff_t j = 0; j < dimension; ++j) {
+        const auto dx = x[j] - q.mean;
+        q.norm += dx * dx;
+      }
+      x += dimension;
+    }
+  }
+
+  std::size_t get_nx() const override { return n_reference; }
+  std::size_t get_ny() const override { return queries.size(); }
+
+  float calculate(const uint32_t &i, const uint32_t &j) const override {
+    return score<1>(j, {i})[0];
+  }
+
+  auto operator()(uint32_t row, const QueryKernel::Targets &targets) const
+      -> QueryKernel::Distances {
+    return score(row, targets);
+  }
+};
+
 enum class QueryProductMetric {
   cosine,
   alternative_cosine,
-  correlation,
   hellinger,
   alternative_hellinger
 };
@@ -201,7 +315,6 @@ auto query_product_four(const float *x, const float *data,
                         std::size_t dimension,
                         const QueryKernel::Targets &targets)
     -> QueryKernel::Distances {
-  constexpr bool centered = Metric == QueryProductMetric::correlation;
   constexpr bool probability =
       Metric == QueryProductMetric::hellinger ||
       Metric == QueryProductMetric::alternative_hellinger;
@@ -213,28 +326,12 @@ auto query_product_four(const float *x, const float *data,
   const auto load = [&](std::size_t j) {
     return QueryKernel::Distances{ys[0][j], ys[1][j], ys[2][j], ys[3][j]};
   };
-  using Acc = std::conditional_t<centered || probability, double, float>;
-  Acc x_mean = 0;
-  std::array<Acc, 4> y_mean{};
-  if constexpr (centered) {
-    for (std::size_t j = 0; j < dimension; ++j) {
-      x_mean += x[j];
-      const auto values = load(j);
-      for (std::size_t lane = 0; lane < ys.size(); ++lane) {
-        y_mean[lane] += values[lane];
-      }
-    }
-    x_mean /= static_cast<Acc>(dimension);
-    for (auto &mean : y_mean) {
-      mean /= static_cast<Acc>(dimension);
-    }
-  }
-
+  using Acc = std::conditional_t<probability, double, float>;
   // Accumulate the query norm once for all four candidates.
   Acc x_norm = 0;
   std::array<Acc, 4> y_norm{}, product{};
   for (std::size_t j = 0; j < dimension; ++j) {
-    const Acc xj = centered ? x[j] - x_mean : x[j];
+    const Acc xj = x[j];
     const auto values = load(j);
     if constexpr (probability) {
       x_norm += xj;
@@ -249,7 +346,7 @@ auto query_product_four(const float *x, const float *data,
     } else {
       x_norm += xj * xj;
       for (std::size_t lane = 0; lane < ys.size(); ++lane) {
-        const Acc yj = centered ? values[lane] - y_mean[lane] : values[lane];
+        const Acc yj = values[lane];
         const Acc xy = xj * yj;
         y_norm[lane] += yj * yj;
         product[lane] += xy;
@@ -259,7 +356,7 @@ auto query_product_four(const float *x, const float *data,
 
   QueryKernel::Distances result{};
   for (std::size_t lane = 0; lane < ys.size(); ++lane) {
-    if constexpr (Metric == QueryProductMetric::cosine || centered) {
+    if constexpr (Metric == QueryProductMetric::cosine) {
       if (tdoann::same_finite_row(x, x + dimension, ys[lane])) {
         result[lane] = 0;
         continue;
@@ -274,9 +371,6 @@ auto query_product_four(const float *x, const float *data,
                          : tdoann::finish_cosine(dot, x_norm, yn);
     } else if constexpr (Metric == QueryProductMetric::alternative_cosine) {
       result[lane] = tdoann::finish_alternative_cosine(dot, x_norm, yn);
-    } else if constexpr (Metric == QueryProductMetric::correlation) {
-      result[lane] =
-          static_cast<float>(tdoann::finish_correlation(dot, x_norm, yn));
     } else {
       constexpr bool log = Metric == QueryProductMetric::alternative_hellinger;
       result[lane] = tdoann::finish_dense_hellinger<log, float>(
@@ -343,9 +437,6 @@ auto shared_query_kernel(const std::string &metric) -> EvaluateFour {
   if (metric == "alternative-cosine") {
     return query_product_four<QueryProductMetric::alternative_cosine>;
   }
-  if (metric == "correlation") {
-    return query_product_four<QueryProductMetric::correlation>;
-  }
   if (metric == "hellinger") {
     return query_product_four<QueryProductMetric::hellinger>;
   }
@@ -378,6 +469,12 @@ List dense_query_impl(
     std::size_t dimension, double epsilon, double max_search_fraction,
     std::size_t n_threads, bool verbose,
     RandomFill fill = RandomFill::permutation) {
+  if (metric == "correlation") {
+    const CorrelationQuery centered(distance, dimension);
+    return nn_query_impl(centered, graph, nn_idx, nn_dist, epsilon,
+                         max_search_fraction, n_threads, verbose, centered,
+                         nullptr, fill);
+  }
   if (metric == "sqeuclidean" && distance.get_nx() >= 4) {
     return dense_query_four_impl<
         rnndescent::DenseBatchMetric::squared_euclidean>(
