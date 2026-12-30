@@ -101,7 +101,10 @@ correct_alternative_jaccard <- function(dist) {
 }
 
 correct_alternative_hellinger <- function(dist) {
-  sqrt(correct_alternative_jaccard(dist))
+  # A small positive score can distinguish a near match from a duplicate.
+  dist[is.na(dist)] <- NA_real_
+  dist[dist < 0] <- 0
+  sqrt(-expm1(-log(2) * dist))
 }
 
 float32_max <- 3.4028235e+38
@@ -122,7 +125,7 @@ uncorrect_alternative_hellinger <- function(dist) {
   unsaturated <- which(!saturated)
   if (length(unsaturated)) {
     values <- dist[unsaturated]
-    result[unsaturated] <- -log2(1.0 - (values * values))
+    result[unsaturated] <- -log1p(-(values * values)) / log(2)
   }
   result
 }

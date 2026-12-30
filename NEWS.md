@@ -29,9 +29,14 @@
 * `k_occur()` now reports an error for `NA` neighbor indices, which could
   crash R. Use zero for missing neighbors. Fractional indices and fractional
   values of `k` are also rejected.
-* Hellinger searches on dense and sparse data now retain matching neighbors
-  when very small or large weights cause products to underflow or overflow
-  in single precision. Previously, even an exact match could be missed.
+* Correlation searches now distinguish small variations around a large
+  mean and give distance zero between constant rows of different values.
+  Previously, an anticorrelated row could rank ahead of an uncorrelated row.
+* Hellinger searches now distinguish close distributions from exact matches
+  more accurately, including on wide data and with very small or large weights.
+  Small positive distances could previously be reported as zero.
+* If either issue affects a saved correlation or Hellinger index, rebuild
+  it with `rnnd_build()` to update the graph and search trees.
 * Sparse searches with `metric = "spearmanr"` now retain neighbors for
   constant rows, including all-zero rows. The distance is zero when both
   rows are constant and one when only one is constant.

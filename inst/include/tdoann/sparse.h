@@ -477,59 +477,51 @@ Out sparse_correlation(
     typename std::vector<std::size_t>::const_iterator ind2_start,
     std::size_t ind2_size, DataIt data2_start, std::size_t ndim) {
 
-  Out mu_x = 0;
-  Out mu_y = 0;
-
   if (same_sparse_row(ind1_start, ind1_size, data1_start, ind2_start, ind2_size,
                       data2_start)) {
     return 0;
   }
 
-  for (std::size_t i = 0; i < ind1_size; ++i) {
-    mu_x += *(data1_start + i);
-  }
-  for (std::size_t i = 0; i < ind2_size; ++i) {
-    mu_y += *(data2_start + i);
-  }
-
-  mu_x /= ndim;
-  mu_y /= ndim;
-
-  Out dot_product = 0;
-  Out sq1 = 0;
-  Out sq2 = 0;
-  std::size_t i1 = 0;
-  std::size_t i2 = 0;
-  std::size_t union_size = 0;
-  // Merge the original supports, even when a centered product is zero.
-  // ndim is past the last valid feature index.
-  while (i1 < ind1_size || i2 < ind2_size) {
-    const auto j1 = i1 < ind1_size ? *(ind1_start + i1) : ndim;
-    const auto j2 = i2 < ind2_size ? *(ind2_start + i2) : ndim;
-    Out x = -mu_x;
-    Out y = -mu_y;
-    if (j1 <= j2) {
-      x = *(data1_start + i1) - mu_x;
-      sq1 += x * x;
-      ++i1;
+  // Keep the deviations centered throughout. Subtracting the product of
+  // the means from an uncentered dot can erase all the variation.
+  const auto center = [ndim](DataIt data, std::size_t size) {
+    const double mean =
+        std::accumulate(data, data + size, 0.0) / static_cast<double>(ndim);
+    double norm = static_cast<double>(ndim - size) * mean * mean;
+    double sum = 0;
+    for (std::size_t i = 0; i < size; ++i) {
+      const double dx = data[i] - mean;
+      norm += dx * dx;
+      sum += dx;
     }
-    if (j2 <= j1) {
-      y = *(data2_start + i2) - mu_y;
-      sq2 += y * y;
-      ++i2;
+    return std::make_tuple(mean, norm, sum);
+  };
+  const auto [mx, nx, sx] = center(data1_start, ind1_size);
+  const auto [my, ny, sy] = center(data2_start, ind2_size);
+
+  std::size_t i = 0, j = 0, shared = 0;
+  double dot = 0, shared_x = 0, shared_y = 0;
+  while (i < ind1_size && j < ind2_size) {
+    const auto col_x = ind1_start[i];
+    const auto col_y = ind2_start[j];
+    if (col_x == col_y) {
+      const double dx = data1_start[i] - mx;
+      const double dy = data2_start[j] - my;
+      dot += dx * dy;
+      shared_x += dx;
+      shared_y += dy;
+      ++shared;
     }
-    dot_product += x * y;
-    ++union_size;
+    i += col_x <= col_y;
+    j += col_y <= col_x;
   }
 
-  // Multiply by the count first. With full support the mean squared
-  // can overflow even though there are no implicit zeros to add.
-  sq1 += (ndim - ind1_size) * mu_x * mu_x;
-  sq2 += (ndim - ind2_size) * mu_y * mu_y;
-  if (union_size < ndim) {
-    dot_product += mu_x * mu_y * (ndim - union_size);
-  }
-  return finish_correlation(dot_product, sq1, sq2);
+  // An absent feature has centered value -mean. Group the x-only, y-only
+  // and jointly absent contributions so only the intersection needs merging.
+  dot -= (sx - shared_x) * my + (sy - shared_y) * mx;
+  const auto absent = ndim - ind1_size - (ind2_size - shared);
+  dot += static_cast<double>(absent) * mx * my;
+  return static_cast<Out>(finish_correlation(dot, nx, ny));
 }
 
 template <typename Out, typename DataIt, bool BranchlessMerge = false>
@@ -780,61 +772,54 @@ Out sparse_hamming(typename std::vector<std::size_t>::const_iterator ind1_start,
   return num_not_equal / static_cast<Out>(ndim);
 }
 
+template <bool Log, typename Out, typename DataIt>
+Out sparse_hellinger_impl(
+    typename std::vector<std::size_t>::const_iterator ind1_start,
+    std::size_t ind1_size, DataIt data1_start,
+    typename std::vector<std::size_t>::const_iterator ind2_start,
+    std::size_t ind2_size, DataIt data2_start, std::size_t ndim) {
+  const double mass_x =
+      std::accumulate(data1_start, data1_start + ind1_size, 0.0);
+  const double mass_y =
+      std::accumulate(data2_start, data2_start + ind2_size, 0.0);
+  double product = 0;
+  std::size_t i = 0, j = 0;
+  while (i < ind1_size && j < ind2_size) {
+    const auto col_x = ind1_start[i];
+    const auto col_y = ind2_start[j];
+    if (col_x == col_y) {
+      const double x = data1_start[i];
+      const double y = data2_start[j];
+      product += std::sqrt(x * y);
+    }
+    i += col_x <= col_y;
+    j += col_y <= col_x;
+  }
+
+  return finish_hellinger<Log, Out>(product, mass_x, mass_y, [&] {
+    // The affinity needs only the intersection. The difference needs the union.
+    double sum = 0;
+    i = j = 0;
+    while (i < ind1_size || j < ind2_size) {
+      const auto col_x = i < ind1_size ? ind1_start[i] : ndim;
+      const auto col_y = j < ind2_size ? ind2_start[j] : ndim;
+      const double x = col_x <= col_y ? data1_start[i++] : 0;
+      const double y = col_y <= col_x ? data2_start[j++] : 0;
+      sum += squared_root_difference(x, y, mass_x, mass_y);
+    }
+    return sum;
+  });
+}
+
 template <typename Out, typename DataIt>
 Out sparse_hellinger(
     typename std::vector<std::size_t>::const_iterator ind1_start,
     std::size_t ind1_size, DataIt data1_start,
     typename std::vector<std::size_t>::const_iterator ind2_start,
     std::size_t ind2_size, DataIt data2_start, std::size_t ndim) {
-
-  Out result = 0;
-  Out l1_norm_x = 0;
-  Out l1_norm_y = 0;
-  std::size_t i1 = 0;
-  std::size_t i2 = 0;
-
-  while (i1 < ind1_size && i2 < ind2_size) {
-    const auto j1 = *(ind1_start + i1);
-    const auto j2 = *(ind2_start + i2);
-
-    if (j1 == j2) {
-      const Out x = *(data1_start + i1);
-      const Out y = *(data2_start + i2);
-      result += std::sqrt(x * y);
-      l1_norm_x += x;
-      l1_norm_y += y;
-      ++i1;
-      ++i2;
-    } else {
-      if (j1 < j2) {
-        l1_norm_x += *(data1_start + i1);
-        ++i1;
-      } else {
-        l1_norm_y += *(data2_start + i2);
-        ++i2;
-      }
-    }
-  }
-
-  while (i1 < ind1_size) {
-    l1_norm_x += *(data1_start + i1);
-    ++i1;
-  }
-
-  while (i2 < ind2_size) {
-    l1_norm_y += *(data2_start + i2);
-    ++i2;
-  }
-
-  if constexpr (std::is_same_v<Out, float>) {
-    if (retry_hellinger_in_double(l1_norm_x, l1_norm_y,
-                                  std::min(ind1_size, ind2_size))) {
-      return hellinger_score_as_float(
-          sparse_hellinger<double>(ind1_start, ind1_size, data1_start,
-                                   ind2_start, ind2_size, data2_start, ndim));
-    }
-  }
-  return finish_hellinger(result, l1_norm_x, l1_norm_y);
+  return sparse_hellinger_impl<false, Out>(ind1_start, ind1_size, data1_start,
+                                           ind2_start, ind2_size, data2_start,
+                                           ndim);
 }
 
 template <typename Out, typename DataIt>
@@ -843,47 +828,9 @@ Out sparse_alternative_hellinger(
     std::size_t ind1_size, DataIt data1_start,
     typename std::vector<std::size_t>::const_iterator ind2_start,
     std::size_t ind2_size, DataIt data2_start, std::size_t ndim) {
-
-  Out result = 0;
-  Out l1_norm_x = 0;
-  Out l1_norm_y = 0;
-
-  // Calculate L1 norms
-  for (std::size_t i = 0; i < ind1_size; ++i) {
-    l1_norm_x += *(data1_start + i);
-  }
-  for (std::size_t j = 0; j < ind2_size; ++j) {
-    l1_norm_y += *(data2_start + j);
-  }
-
-  // Calculate the product and its square root sum
-  std::size_t i1 = 0, i2 = 0;
-  while (i1 < ind1_size && i2 < ind2_size) {
-    const auto j1 = *(ind1_start + i1);
-    const auto j2 = *(ind2_start + i2);
-
-    if (j1 == j2) {
-      const Out x = *(data1_start + i1);
-      const Out y = *(data2_start + i2);
-      result += std::sqrt(x * y);
-      ++i1;
-      ++i2;
-    } else if (j1 < j2) {
-      ++i1;
-    } else {
-      ++i2;
-    }
-  }
-
-  if constexpr (std::is_same_v<Out, float>) {
-    if (retry_hellinger_in_double(l1_norm_x, l1_norm_y,
-                                  std::min(ind1_size, ind2_size))) {
-      return hellinger_score_as_float(sparse_alternative_hellinger<double>(
-          ind1_start, ind1_size, data1_start, ind2_start, ind2_size,
-          data2_start, ndim));
-    }
-  }
-  return finish_log_normalized_product(result, l1_norm_x, l1_norm_y);
+  return sparse_hellinger_impl<true, Out>(ind1_start, ind1_size, data1_start,
+                                          ind2_start, ind2_size, data2_start,
+                                          ndim);
 }
 
 template <typename Out, typename DataIt>

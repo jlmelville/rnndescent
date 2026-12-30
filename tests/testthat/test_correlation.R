@@ -159,6 +159,66 @@ test_that("correlation vector conventions agree across dense and sparse data", {
 })
 
 
+test_that("correlation centers represented values about a fractional mean", {
+  # Both levels fit in a float, but their mean does not.
+  query <- rbind(1e7 + rep(0:1, 128))
+  reference <- rbind(rev(query), rep(c(0, 0, 1, 1), 64))
+  for (input in list(identity, Matrix::drop0)) {
+    q <- input(query)
+    x <- input(reference)
+    index <- rnnd_build(x, k = 2, metric = "correlation", n_trees = 1)
+    for (g in list(
+      brute_force_knn_query(q, x, k = 2, metric = "correlation"),
+      rnnd_query(index, q, k = 2),
+      rnnd_query(rnnd_prepare(index), q, k = 2)
+    )) {
+      expect_equal(as.vector(g$idx), c(2L, 1L))
+      expect_equal(as.vector(g$dist), c(1, 2))
+    }
+
+    constants <- brute_force_knn_query(
+      input(matrix(0.1, 1, 10)),
+      input(rbind(rep(0.3, 10), rep(0:1, 5))),
+      k = 2,
+      metric = "correlation"
+    )
+    expect_equal(as.vector(constants$dist), c(0, 1))
+  }
+})
+
+test_that("correlation separates a small change from an exact match", {
+  a <- c(1, 2, 3)
+  x <- rbind(a, 3 * a, c(1, 2, 3 + 2^-19))
+  for (data in list(x, Matrix::drop0(x))) {
+    g <- brute_force_knn(data, k = 3, metric = "correlation")
+    expect_setequal(g$idx[1, 1:2], 1:2)
+    expect_equal(g$dist[1, 1:2], c(0, 0))
+    expect_gt(g$dist[1, 3], 0)
+  }
+})
+
+test_that("correlation rejects anticorrelated rows during graph traversal", {
+  x <- 1e7 + rep(0:1, 128)
+  z <- rep(c(0, 0, 1, 1), 64)
+  # Start at an orthogonal row. Every new candidate is anticorrelated.
+  for (n in 5:8) {
+    graph <- list(
+      idx = matrix(rep(seq_len(n), each = n), n),
+      dist = 1 - diag(n)
+    )
+    g <- graph_knn_query(
+      rbind(x),
+      rbind(z, matrix(rev(x), n - 1, length(x), byrow = TRUE)),
+      graph,
+      k = 1,
+      metric = "correlation",
+      init = list(idx = matrix(1L), dist = matrix(1))
+    )
+    expect_equal(g$idx[1], 1L)
+    expect_equal(g$dist[1], 1)
+  }
+})
+
 test_that("correlation distances and neighbors survive positive rescaling", {
   reference <- rbind(c(1, -2, 1), c(-1, 0, 1), c(1, 0, -1))
   query <- matrix(c(-1, 0, 1), nrow = 1)

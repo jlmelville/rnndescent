@@ -22,12 +22,14 @@
 #include <cstddef>
 #include <cstdint>
 #include <string>
+#include <utility>
 
 #include <Rcpp.h>
 
 #include "tdoann/bruteforce.h"
 
 #include "rnn_distance.h"
+#include "rnn_distance_normalized.h"
 #include "rnn_parallel.h"
 #include "rnn_progress.h"
 #include "rnn_util.h"
@@ -55,6 +57,11 @@ List rnn_brute_force_impl(const tdoann::BaseDistance<Out, Idx> &distance,
 List rnn_brute_force(const NumericMatrix &data, uint32_t nnbrs,
                      const std::string &metric = "euclidean",
                      std::size_t n_threads = 0, bool verbose = false) {
+  if (rnndescent::uses_normalized_build_rows(metric)) {
+    rnndescent::NormalizedSelfDistance distance(dense_build_rows(data, metric),
+                                                data.nrow(), metric, n_threads);
+    return rnn_brute_force_impl(distance, nnbrs, n_threads, verbose);
+  }
   auto distance_ptr = create_self_distance(data, metric);
   return rnn_brute_force_impl(*distance_ptr, nnbrs, n_threads, verbose);
 }
@@ -95,6 +102,13 @@ List rnn_brute_force_query(const NumericMatrix &reference,
                            const NumericMatrix &query, uint32_t nnbrs,
                            const std::string &metric = "euclidean",
                            std::size_t n_threads = 0, bool verbose = false) {
+  if (rnndescent::uses_normalized_build_rows(metric)) {
+    auto rows = dense_build_rows(reference, metric, "reference");
+    rnndescent::NormalizedQueryDistance distance(
+        std::move(rows), dense_build_rows(query, metric, "query"),
+        reference.nrow(), metric, n_threads);
+    return rnn_brute_force_query_impl(distance, nnbrs, n_threads, verbose);
+  }
   auto distance_ptr = create_query_distance(reference, query, metric);
   return rnn_brute_force_query_impl(*distance_ptr, nnbrs, n_threads, verbose);
 }

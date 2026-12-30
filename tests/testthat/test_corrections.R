@@ -9,7 +9,16 @@ test_that("alternative corrections retain mixed values and named shapes", {
   expected <- list(
     dot = c(-Inf, -1, 1 - 2^-1e-8, 0.5, 1, NA, NA, 1 - 2^-1e-7),
     jaccard = c(0, 0, 0, 0.5, 0, NA, NA, 0),
-    hellinger = c(0, 0, 0, sqrt(0.5), 0, NA, NA, 0)
+    hellinger = c(
+      0,
+      0,
+      sqrt(-expm1(-log(2) * 1e-8)),
+      sqrt(0.5),
+      1,
+      NA,
+      NA,
+      sqrt(-expm1(-log(2) * 1e-7))
+    )
   )
   for (as_matrix in c(FALSE, TRUE)) {
     shape <- function(x) {
@@ -28,6 +37,13 @@ test_that("alternative corrections retain mixed values and named shapes", {
   }
 })
 
+test_that("small Hellinger distances survive conversion in both directions", {
+  h <- c(2^-30, 2^-15)
+  score <- apply_alt_metric_uncorrection("hellinger", h)
+  expect_equal(score / (h^2 / log(2)), c(1, 1), tolerance = 1e-9)
+  expect_equal(apply_alt_metric_correction("hellinger", score) / h, c(1, 1))
+})
+
 test_that("alternative inverses skip unused invalid logarithms", {
   values <- c(0, 0.5, 1 - 2e-10, 1 - 1e-10, 1, 2, Inf, -0.5, NA, NaN)
   for (metric in c("dot", "jaccard", "hellinger")) {
@@ -42,9 +58,9 @@ test_that("alternative inverses skip unused invalid logarithms", {
     )
     if (metric == "hellinger") {
       expected[c(2, 3, 8)] <- c(
-        -log2(0.75),
-        -log2(1 - values[3]^2),
-        -log2(0.75)
+        -log1p(-0.25) / log(2),
+        -log1p(-values[3]^2) / log(2),
+        -log1p(-0.25) / log(2)
       )
     }
     for (as_matrix in c(FALSE, TRUE)) {

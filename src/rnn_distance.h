@@ -189,9 +189,10 @@ r_to_vec_for_probability(const Input &data, const std::string &metric,
 }
 
 inline auto dense_build_rows(const Rcpp::NumericMatrix &data,
-                             const std::string &metric) {
+                             const std::string &metric,
+                             const char *name = "data") {
   return is_probability_metric(metric)
-             ? r_to_vec_for_probability<RNN_DEFAULT_IN>(data, metric)
+             ? r_to_vec_for_probability<RNN_DEFAULT_IN>(data, metric, name)
              : r_to_vec<RNN_DEFAULT_IN>(data);
 }
 

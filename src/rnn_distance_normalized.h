@@ -16,6 +16,7 @@
 #include <limits>
 #include <numeric>
 #include <string>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
@@ -29,21 +30,23 @@ inline bool uses_normalized_build_rows(const std::string &metric) {
          metric == "alternative-hellinger";
 }
 
-// Own the float buffer previously used by the forest. A byte per row records
-// zero mass (or zero centered norm), since two such rows have distance zero.
-class NormalizedBuildDistance final
-    : public tdoann::VectorDistance<float, float, uint32_t> {
-  std::vector<float> rows;
+// Forest builds reuse the original float buffer. Exhaustive search keeps
+// normalized coordinates in double to match the raw graph scores.
+template <typename T>
+class NormalizedDistance final
+    : public tdoann::VectorDistance<T, float, uint32_t> {
+  using Iterator = typename std::vector<T>::const_iterator;
+  std::vector<T> rows;
   std::size_t ndim;
   std::vector<uint8_t> zero_norm;
   bool correlation;
   bool log_hellinger;
 
 public:
-  NormalizedBuildDistance(std::vector<float> data, std::size_t dimension,
-                          const std::string &metric, std::size_t n_threads)
-      : rows(std::move(data)), ndim(dimension), zero_norm(rows.size() / ndim),
-        correlation(metric == "correlation"),
+  NormalizedDistance(std::vector<float> data, std::size_t dimension,
+                     const std::string &metric, std::size_t n_threads)
+      : rows(storage(std::move(data))), ndim(dimension),
+        zero_norm(rows.size() / ndim), correlation(metric == "correlation"),
         log_hellinger(metric == "alternative-hellinger") {
     RParallelExecutor{}.parallel_for(
         0, zero_norm.size(),
@@ -61,41 +64,60 @@ public:
   Iterator get_y(uint32_t i) const override { return get_x(i); }
 
   float calculate(const uint32_t &i, const uint32_t &j) const override {
-    if (i == j || (zero_norm[i] && zero_norm[j])) {
-      return 0;
-    }
-    if (zero_norm[i] || zero_norm[j]) {
+    // A self comparison is zero only if the input survived float conversion.
+    return between(i, *this, j);
+  }
+
+  float between(uint32_t i, const NormalizedDistance &query, uint32_t j) const {
+    if (zero_norm[i] || query.zero_norm[j]) {
+      if (zero_norm[i] && query.zero_norm[j]) {
+        return 0;
+      }
       return log_hellinger ? std::numeric_limits<float>::max() : 1.0f;
     }
     const auto row = get_x(i);
-    // The dot product of identical normalized rows can round below one.
-    if (correlation && std::equal(row, row + ndim, get_x(j))) {
-      return 0;
-    }
-    const float dot = tdoann::sum_feature_products(row, row + ndim, get_x(j),
-                                                   0.0f, std::multiplies<>{});
-    const float similarity = std::clamp(dot, -1.0f, 1.0f);
+    const auto other = query.get_x(j);
+    // Half the squared separation gives 1 - r for centered unit vectors
+    // and H^2 for probability roots. Subtracting a rounded dot product
+    // from one can erase small differences or even penalize a duplicate.
+    const T separation =
+        T{0.5} * tdoann::squared_euclidean<T>(row, row + ndim, other);
     if (correlation) {
-      return 1 - similarity;
+      return static_cast<float>(std::min(separation, T{2}));
     }
-    // Below H = 0.01, subtracting a rounded affinity from one loses
-    // precision. Use H^2 = ||sqrt(p) - sqrt(q)||^2 / 2 for these pairs.
-    if (similarity > 0.9999f) {
-      const float h2 =
-          0.5f * tdoann::squared_euclidean<float>(row, row + ndim, get_x(j));
-      return log_hellinger ? -std::log1p(-h2) / std::log(2.0f) : std::sqrt(h2);
+    const T h2 = separation;
+    if (h2 < 1 - tdoann::small_hellinger_squared) {
+      if (!log_hellinger) {
+        return static_cast<float>(std::sqrt(h2));
+      }
+      return static_cast<float>(h2 < tdoann::small_hellinger_squared
+                                    ? -std::log1p(-h2) / std::log(T{2})
+                                    : -std::log2(T{1} - h2));
     }
-    return log_hellinger
-               ? tdoann::finish_log_normalized_product(similarity, 1.0f, 1.0f)
-               : tdoann::finish_hellinger(similarity, 1.0f, 1.0f);
+    // Near disjoint support, rounding H^2 to one loses the log score.
+    const T dot = tdoann::sum_feature_products(row, row + ndim, other, T{0},
+                                               std::multiplies<>{});
+    if (dot == 0) {
+      return log_hellinger ? std::numeric_limits<float>::max() : 1.0f;
+    }
+    return static_cast<float>(log_hellinger ? -std::log2(dot)
+                                            : std::sqrt(T{1} - dot));
   }
 
 private:
-  bool normalize_row(float *row) const {
+  static std::vector<T> storage(std::vector<float> data) {
+    if constexpr (std::is_same_v<T, float>) {
+      return data;
+    } else {
+      return {data.begin(), data.end()};
+    }
+  }
+
+  bool normalize_row(T *row) const {
     auto *end = row + ndim;
     const double total = std::accumulate(row, end, 0.0);
     if (correlation) {
-      const double mean = total / ndim;
+      const double mean = total / static_cast<double>(ndim);
       double norm2 = 0;
       for (auto it = row; it != end; ++it) {
         const double centered = *it - mean;
@@ -106,18 +128,39 @@ private:
       }
       const double scale = 1 / std::sqrt(norm2);
       for (; row != end; ++row) {
-        *row = static_cast<float>((*row - mean) * scale);
+        *row = static_cast<T>((*row - mean) * scale);
       }
     } else {
       if (total == 0) {
         return false;
       }
-      const double scale = 1 / total;
       for (; row != end; ++row) {
-        *row = static_cast<float>(std::sqrt(*row * scale));
+        *row = static_cast<T>(std::sqrt(*row / total));
       }
     }
     return true;
+  }
+};
+
+using NormalizedBuildDistance = NormalizedDistance<float>;
+using NormalizedSelfDistance = NormalizedDistance<double>;
+
+class NormalizedQueryDistance final
+    : public tdoann::BaseDistance<float, uint32_t> {
+  NormalizedSelfDistance reference_rows;
+  NormalizedSelfDistance query_rows;
+
+public:
+  NormalizedQueryDistance(std::vector<float> reference,
+                          std::vector<float> query, std::size_t dimension,
+                          const std::string &metric, std::size_t n_threads)
+      : reference_rows(std::move(reference), dimension, metric, n_threads),
+        query_rows(std::move(query), dimension, metric, n_threads) {}
+
+  std::size_t get_nx() const override { return reference_rows.get_nx(); }
+  std::size_t get_ny() const override { return query_rows.get_nx(); }
+  float calculate(const uint32_t &i, const uint32_t &j) const override {
+    return reference_rows.between(i, query_rows, j);
   }
 };
 

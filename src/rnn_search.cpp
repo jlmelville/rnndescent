@@ -209,42 +209,48 @@ auto query_product_four(const float *x, const float *data,
   for (std::size_t lane = 0; lane < ys.size(); ++lane) {
     ys[lane] = data + dimension * targets[lane];
   }
-  float x_mean = 0;
-  QueryKernel::Distances y_mean{};
+  // Expose all four loads together so the lane arithmetic can vectorize.
+  const auto load = [&](std::size_t j) {
+    return QueryKernel::Distances{ys[0][j], ys[1][j], ys[2][j], ys[3][j]};
+  };
+  using Acc = std::conditional_t<centered || probability, double, float>;
+  Acc x_mean = 0;
+  std::array<Acc, 4> y_mean{};
   if constexpr (centered) {
     for (std::size_t j = 0; j < dimension; ++j) {
       x_mean += x[j];
+      const auto values = load(j);
       for (std::size_t lane = 0; lane < ys.size(); ++lane) {
-        y_mean[lane] += ys[lane][j];
+        y_mean[lane] += values[lane];
       }
     }
-    x_mean /= dimension;
+    x_mean /= static_cast<Acc>(dimension);
     for (auto &mean : y_mean) {
-      mean /= dimension;
+      mean /= static_cast<Acc>(dimension);
     }
   }
 
   // Accumulate the query norm once for all four candidates.
-  float x_norm = 0;
-  QueryKernel::Distances y_norm{}, product{};
+  Acc x_norm = 0;
+  std::array<Acc, 4> y_norm{}, product{};
   for (std::size_t j = 0; j < dimension; ++j) {
-    const float xj = centered ? x[j] - x_mean : x[j];
+    const Acc xj = centered ? x[j] - x_mean : x[j];
+    const auto values = load(j);
     if constexpr (probability) {
       x_norm += xj;
       for (std::size_t lane = 0; lane < ys.size(); ++lane) {
-        const float yj = ys[lane][j];
-        const float xy = xj * yj;
+        const Acc yj = values[lane];
+        const Acc xy = xj * yj;
         y_norm[lane] += yj;
-        product[lane] += std::sqrt(xy);
+        // Weights are already nonnegative. Make that fact visible to the
+        // optimizer so sqrt can run across lanes without a domain check.
+        product[lane] += std::sqrt(std::abs(xy));
       }
     } else {
       x_norm += xj * xj;
-      // Expose all four loads together so the lane arithmetic can vectorize.
-      const QueryKernel::Distances values = {ys[0][j], ys[1][j], ys[2][j],
-                                             ys[3][j]};
       for (std::size_t lane = 0; lane < ys.size(); ++lane) {
-        const float yj = centered ? values[lane] - y_mean[lane] : values[lane];
-        const float xy = xj * yj;
+        const Acc yj = centered ? values[lane] - y_mean[lane] : values[lane];
+        const Acc xy = xj * yj;
         y_norm[lane] += yj * yj;
         product[lane] += xy;
       }
@@ -259,8 +265,8 @@ auto query_product_four(const float *x, const float *data,
         continue;
       }
     }
-    const float yn = y_norm[lane];
-    const float dot = product[lane];
+    const auto yn = y_norm[lane];
+    const auto dot = product[lane];
     if constexpr (Metric == QueryProductMetric::cosine) {
       result[lane] = tdoann::retry_cosine_in_double(x_norm, yn)
                          ? static_cast<float>(tdoann::cosine<double>(
@@ -269,17 +275,12 @@ auto query_product_four(const float *x, const float *data,
     } else if constexpr (Metric == QueryProductMetric::alternative_cosine) {
       result[lane] = tdoann::finish_alternative_cosine(dot, x_norm, yn);
     } else if constexpr (Metric == QueryProductMetric::correlation) {
-      result[lane] = tdoann::finish_correlation(dot, x_norm, yn);
+      result[lane] =
+          static_cast<float>(tdoann::finish_correlation(dot, x_norm, yn));
     } else {
       constexpr bool log = Metric == QueryProductMetric::alternative_hellinger;
-      if (tdoann::retry_hellinger_in_double(x_norm, yn, dimension)) {
-        result[lane] = tdoann::hellinger_score_as_float(
-            tdoann::hellinger_impl<log, double>(x, x + dimension, ys[lane]));
-      } else {
-        result[lane] =
-            log ? tdoann::finish_log_normalized_product(dot, x_norm, yn)
-                : tdoann::finish_hellinger(dot, x_norm, yn);
-      }
+      result[lane] = tdoann::finish_dense_hellinger<log, float>(
+          x, x + dimension, ys[lane], dot, x_norm, yn);
     }
   }
   return result;

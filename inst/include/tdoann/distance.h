@@ -150,24 +150,14 @@ Out finish_alternative_cosine(Out product, Out norm_x, Out norm_y) {
                   Out{0});
 }
 
-template <typename Out>
-Out finish_hellinger(Out product, Out norm_x, Out norm_y) {
-  if (norm_x == 0 && norm_y == 0) {
-    return 0;
-  }
-  if (norm_x == 0 || norm_y == 0) {
-    return 1;
-  }
-  return std::sqrt(std::max(1 - product / std::sqrt(norm_x * norm_y), Out{0}));
-}
-
 template <typename Out, typename It>
 Out correlation(const It xbegin, const It xend, const It ybegin) {
   if (same_finite_row(xbegin, xend, ybegin)) {
     return 0;
   }
-  Out xmu = 0;
-  Out ymu = 0;
+  // A mean between adjacent floats must survive the subtraction too.
+  double xmu = 0;
+  double ymu = 0;
   for (It xit = xbegin, yit = ybegin; xit != xend; ++xit, ++yit) {
     xmu += *xit;
     ymu += *yit;
@@ -176,18 +166,18 @@ Out correlation(const It xbegin, const It xend, const It ybegin) {
   xmu /= n;
   ymu /= n;
 
-  Out res = 0;
-  Out normx = 0;
-  Out normy = 0;
+  double res = 0;
+  double normx = 0;
+  double normy = 0;
   for (It xit = xbegin, yit = ybegin; xit != xend; ++xit, ++yit) {
-    Out x = *xit - xmu;
-    Out y = *yit - ymu;
+    double x = *xit - xmu;
+    double y = *yit - ymu;
     res += x * y;
     normx += x * x;
     normy += y * y;
   }
 
-  return finish_correlation(res, normx, normy);
+  return static_cast<Out>(finish_correlation(res, normx, normy));
 }
 
 // A float sum of squares can be zero, subnormal or infinite for finite
@@ -324,49 +314,62 @@ Out haversine(const It xbegin, const It xend, const It ybegin) {
   return static_cast<Out>(2) * std::asin(std::sqrt(clamped));
 }
 
-// Bound the effect of underflow even for uneven weights. At most terms
-// square roots can each lose sqrt(min) before division by sqrt(mass).
-// Retry if that could change the normalized sum by more than one epsilon.
-inline bool retry_hellinger_in_double(float x, float y, std::size_t terms) {
-  if (x == 0 || y == 0) {
-    return false;
+// Below H = 0.01, resolve the separation using the original weights.
+inline constexpr double small_hellinger_squared = 1e-4;
+
+// Near equality the affinity can round to one even in double precision.
+// Compute H^2 from the normalized roots only for those pairs.
+template <bool Log, typename Out, typename SquaredDistance>
+Out finish_hellinger(double product, double mass_x, double mass_y,
+                     SquaredDistance squared_distance) {
+  if (mass_x == 0 && mass_y == 0) {
+    return 0;
   }
-  constexpr float eps = std::numeric_limits<float>::epsilon();
-  constexpr float floor = std::numeric_limits<float>::min() / (eps * eps);
-  const float mass = x * y;
-  return !std::isfinite(mass) || mass < floor * terms * terms;
+  if (product == 0) {
+    return Log ? std::numeric_limits<Out>::max() : Out{1};
+  }
+  const double affinity = product / std::sqrt(mass_x * mass_y);
+  if (affinity > 1 - small_hellinger_squared) {
+    const double h2 = 0.5 * squared_distance();
+    return static_cast<Out>(Log ? -std::log1p(-h2) / std::log(2.0)
+                                : std::sqrt(h2));
+  }
+  return static_cast<Out>(Log ? -std::log2(affinity) : std::sqrt(1 - affinity));
 }
 
-// Disjoint supports use the largest finite score in the log metric.
-inline float hellinger_score_as_float(double score) {
-  return score == std::numeric_limits<double>::max()
-             ? std::numeric_limits<float>::max()
-             : static_cast<float>(score);
+inline double squared_root_difference(double x, double y, double mass_x,
+                                      double mass_y) {
+  const double diff = std::sqrt(x / mass_x) - std::sqrt(y / mass_y);
+  return diff * diff;
+}
+
+template <bool Log, typename Out, typename It>
+Out finish_dense_hellinger(It x, It end, It y, double product, double mass_x,
+                           double mass_y) {
+  return finish_hellinger<Log, Out>(product, mass_x, mass_y, [&] {
+    double sum = 0;
+    for (; x != end; ++x, ++y) {
+      sum += squared_root_difference(*x, *y, mass_x, mass_y);
+    }
+    return sum;
+  });
 }
 
 template <bool Log, typename Out, typename It>
 Out hellinger_impl(const It xbegin, const It xend, const It ybegin) {
-  Out result = 0;
-  Out l1_norm_x = 0;
-  Out l1_norm_y = 0;
-
+  // A double product covers the full range of finite float weights.
+  double result = 0;
+  double mass_x = 0;
+  double mass_y = 0;
   for (auto xit = xbegin, yit = ybegin; xit != xend; ++xit, ++yit) {
-    const Out x = *xit;
-    const Out y = *yit;
+    const double x = *xit;
+    const double y = *yit;
     result += std::sqrt(x * y);
-    l1_norm_x += x;
-    l1_norm_y += y;
+    mass_x += x;
+    mass_y += y;
   }
-
-  if constexpr (std::is_same_v<Out, float>) {
-    if (retry_hellinger_in_double(l1_norm_x, l1_norm_y,
-                                  std::distance(xbegin, xend))) {
-      return hellinger_score_as_float(
-          hellinger_impl<Log, double>(xbegin, xend, ybegin));
-    }
-  }
-  return Log ? finish_log_normalized_product(result, l1_norm_x, l1_norm_y)
-             : finish_hellinger(result, l1_norm_x, l1_norm_y);
+  return finish_dense_hellinger<Log, Out>(xbegin, xend, ybegin, result, mass_x,
+                                          mass_y);
 }
 
 template <typename Out, typename It>
