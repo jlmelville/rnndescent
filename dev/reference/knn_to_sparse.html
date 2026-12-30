@@ -91,7 +91,10 @@ for query results when the reference size differs from the number of rows.</p></
 
 
 <dt id="arg-transpose">transpose<a class="anchor" aria-label="anchor" href="#arg-transpose"></a></dt>
-<dd><p>Whether to put reference observations in rows.</p></dd>
+<dd><p>Whether to put reference observations in rows. Use the
+default for <code><a href="k_occur.html">k_occur()</a></code>. Set <code>transpose = TRUE</code> for a graph you will
+pass to <code><a href="prepare_search_graph.html">prepare_search_graph()</a></code> or <code><a href="graph_knn_query.html">graph_knn_query()</a></code>. Both expect
+the outgoing neighbors of each observation in a column.</p></dd>
 
 </dl></div>
     <div class="section level2">

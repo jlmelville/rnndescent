@@ -35,6 +35,12 @@
   now accepts `n_reference` to include zero counts for reference
   observations beyond the largest neighbor index.
 
+- `k_occur(..., include_self = FALSE)` now excludes zero-distance self
+  edges in sparse graphs. Zero-distance edges between different
+  observations still count. For a graph from
+  [`prepare_search_graph()`](https://jlmelville.github.io/rnndescent/dev/reference/prepare_search_graph.md),
+  use `k_occur(Matrix::t(graph))` to count incoming edges.
+
 - [`brute_force_knn()`](https://jlmelville.github.io/rnndescent/dev/reference/brute_force_knn.md),
   [`random_knn()`](https://jlmelville.github.io/rnndescent/dev/reference/random_knn.md)
   and their query counterparts now return `idx` as an integer matrix.

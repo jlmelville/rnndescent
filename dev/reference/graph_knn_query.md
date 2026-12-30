@@ -58,12 +58,13 @@ graph_knn_query(
 
 - reference_graph:
 
-  Search graph of the `reference` data. A neighbor graph, such as that
-  output from
+  Search graph of the `reference` data. Pass the result of
+  [`prepare_search_graph()`](https://jlmelville.github.io/rnndescent/dev/reference/prepare_search_graph.md)
+  directly. You can also use a neighbor list from
   [`nnd_knn()`](https://jlmelville.github.io/rnndescent/dev/reference/nnd_knn.md)
-  can be used, but preferably a suitably prepared sparse search graph
-  should be used, such as that output by
-  [`prepare_search_graph()`](https://jlmelville.github.io/rnndescent/dev/reference/prepare_search_graph.md).
+  or a square `dgCMatrix` with the outgoing neighbors of observation `i`
+  in column `i`. To convert a list to this format, use
+  `knn_to_sparse(graph, transpose = TRUE)`.
 
 - k:
 
@@ -300,11 +301,11 @@ iris_ref_graph <- nnd_knn(iris_ref, k = 4)
 iris_query_nn <- graph_knn_query(iris_query, iris_ref, iris_ref_graph,
   k = 4, metric = "euclidean", verbose = TRUE
 )
-#> 03:48:09 Using alt metric 'sqeuclidean' for 'euclidean'
-#> 03:48:09 Initializing from random neighbors
-#> 03:48:09 Generating random k-nearest neighbor graph from reference with k = 4
-#> 03:48:09 Searching nearest neighbor graph with epsilon = 0.1 and max_search_fraction = 1
-#> 03:48:09 Finished
+#> 05:03:18 Using alt metric 'sqeuclidean' for 'euclidean'
+#> 05:03:18 Initializing from random neighbors
+#> 05:03:18 Generating random k-nearest neighbor graph from reference with k = 4
+#> 05:03:18 Searching nearest neighbor graph with epsilon = 0.1 and max_search_fraction = 1
+#> 05:03:18 Finished
 
 # A more complete example, converting the initial knn into a search graph
 # and using a filtered random projection forest to initialize the search

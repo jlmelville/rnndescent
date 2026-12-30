@@ -734,37 +734,33 @@ reversed edges, and prunes the result. Reversing an edge can give an
 anti-hub an incoming edge, although pruning may remove it again.
 Reversing edges also cannot connect components that were already
 disconnected.</p>
-<p>The downside of including all reversed edges in the neighbor graph is
-that the neighbor list of a hub is now going to be very large as it
-consists of the <span class="math inline">k</span> nearest neighbors of
-the hub and then all the items that consider the hub a near neighbor,
-which by definition is a lot. This can make the search graph
-inefficient, as a disproportionate amount of time will be spent
-searching neighbors of the hub. The <code>diversify_prob</code> and
-<code>pruning_degree_multiplier</code> parameters are used to reduce
-back down the out-degree of each node (the number of out-going edges).
-This results in objects with a varying number of neighbors, in this case
-to a maximum of 22. This is about 50% larger than <code>k = 15</code> to
-account for the introduction of the reverse edges. Anti-hubs can be
-reintroduced due to the edge reduction, but hopefully the distribution
-of edges is a bit more equitable.</p>
-<p>Here is a summary and histogram of the k-occurrences of the search
-graph. Unlike the neighbor graph, this search graph has no self edges,
-so an anti-hub has k-occurrence zero:</p>
+<p>Adding reverse edges can give a hub a very long list of neighbors. We
+could end up spending a lot of time searching just that one list. Here
+we’ve set <code>pruning_degree_multiplier = 1.5</code> to limit the
+number of outgoing edges from each point to
+<code>round(15 * 1.5)</code>, i.e. 22.</p>
+<p>What about the <em>incoming</em> edges? In the sparse matrix returned
+by <code><a href="../reference/prepare_search_graph.html">prepare_search_graph()</a></code>, column 1 lists the points we can
+reach from point 1 in one step. For sparse input, <code><a href="../reference/k_occur.html">k_occur()</a></code>
+counts the stored entries in each column, so we need to transpose the
+search graph to count incoming edges. The search graph has no self
+edges, so an anti-hub has k-occurrence zero.</p>
 <div class="sourceCode" id="cb52"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">g1000d_sgko</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/k_occur.html">k_occur</a></span><span class="op">(</span><span class="va">g1000d_search_graph</span><span class="op">)</span></span>
+<code class="sourceCode R"><span><span class="va">g1000d_sgko</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/k_occur.html">k_occur</a></span><span class="op">(</span><span class="fu">Matrix</span><span class="fu">::</span><span class="fu">t</span><span class="op">(</span><span class="va">g1000d_search_graph</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/graphics/hist.html" class="external-link">hist</a></span><span class="op">(</span><span class="va">g1000d_sgko</span>, main <span class="op">=</span> <span class="st">"search graph k-occurrences"</span>, xlab <span class="op">=</span> <span class="st">"k-occurrences"</span><span class="op">)</span></span></code></pre></div>
-<p><img src="hubness_files/figure-html/histogram-of-k-occurrences-of-search-graph-1.png" class="r-plt" alt="Histogram of search graph k-occurrences, right-skewed with many low counts and a long tail." width="700"></p>
+<p><img src="hubness_files/figure-html/histogram-of-k-occurrences-of-search-graph-1.png" class="r-plt" alt="Histogram of incoming edge counts in the search graph. Most points have ten or fewer incoming edges, with a long tail to the right." width="700"></p>
 <div class="sourceCode" id="cb53"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary</a></span><span class="op">(</span><span class="va">g1000d_sgko</span><span class="op">)</span></span>
 <span><span class="co">#&gt;    Min. 1st Qu.  Median    Mean 3rd Qu.    Max. </span></span>
-<span><span class="co">#&gt;   1.000   4.000   5.000   7.257   9.000  22.000</span></span>
+<span><span class="co">#&gt;   0.000   2.000   4.000   7.257   8.000 112.000</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/sum.html" class="external-link">sum</a></span><span class="op">(</span><span class="va">g1000d_sgko</span> <span class="op">==</span> <span class="fl">0</span><span class="op">)</span></span>
-<span><span class="co">#&gt; [1] 0</span></span></code></pre></div>
-<p>This is not <em>quite</em> as skewed as the neighbor graph, but there
-is still a lot of room for improvement.</p>
-<p>At any rate, with the search graph in hand, we can now search it
-using our original data as a query:</p>
+<span><span class="co">#&gt; [1] 47</span></span></code></pre></div>
+<p>The most popular point has 112 incoming edges, well above the limit
+of 22 on outgoing edges.</p>
+<p>Now let’s use the original data as a query. For a sparse graph,
+<code><a href="../reference/graph_knn_query.html">graph_knn_query()</a></code> expects the neighbors of each point in a
+column, so we pass it the search graph exactly as
+<code><a href="../reference/prepare_search_graph.html">prepare_search_graph()</a></code> returned it.</p>
 <div class="sourceCode" id="cb54"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">g1000d_search</span> <span class="op">&lt;-</span></span>
 <span>  <span class="fu"><a href="../reference/graph_knn_query.html">graph_knn_query</a></span><span class="op">(</span></span>

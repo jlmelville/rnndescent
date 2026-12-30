@@ -105,8 +105,10 @@ are not allowed.</p></dd>
 
 <dt id="arg-graph">graph<a class="anchor" aria-label="anchor" href="#arg-graph"></a></dt>
 <dd><p>Neighbor graph for <code>data</code>, either a list with <code>n</code> by <code>k</code>
-matrices <code>idx</code> and <code>dist</code> or a square sparse distance matrix as returned
-by <code><a href="knn_to_sparse.html">knn_to_sparse()</a></code>. Rows and neighbor IDs refer to the same observations.</p></dd>
+matrices <code>idx</code> and <code>dist</code> or a square <code>dgCMatrix</code> of distances. The
+outgoing neighbors of observation <code>i</code> belong in row <code>i</code> of the list
+matrices or column <code>i</code> of the sparse matrix. To convert a list, use
+<code><a href="knn_to_sparse.html">knn_to_sparse()</a></code> with <code>transpose = TRUE</code>.</p></dd>
 
 
 <dt id="arg-metric">metric<a class="anchor" aria-label="anchor" href="#arg-metric"></a></dt>
@@ -183,7 +185,7 @@ remove all such candidates, or <code>0</code> or <code>NULL</code> to skip this 
 <dd><p>Positive multiplier controlling the
 maximum number of outgoing edges per observation. The limit is
 <code>max(1, round(k * pruning_degree_multiplier))</code>, where <code>k</code> is the input
-list width or the mean number of stored entries per sparse matrix row.
+list width or the mean number of stored entries per sparse matrix column.
 The closest neighbors in the merged graph are retained, regardless of
 edge direction before merging. Set to <code>NULL</code> or <code>Inf</code> to skip this limit.</p></dd>
 
@@ -213,8 +215,9 @@ usage.</p></dd>
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
-    <p>a search graph for <code>data</code> based on <code>graph</code>, represented as a sparse
-matrix, suitable for use with <code><a href="graph_knn_query.html">graph_knn_query()</a></code>.</p>
+    <p>A sparse <code>dgCMatrix</code> with the outgoing neighbors of observation
+<code>i</code> in column <code>i</code>. Pass this matrix directly to <code><a href="graph_knn_query.html">graph_knn_query()</a></code>.
+To count incoming edges with <code><a href="k_occur.html">k_occur()</a></code>, transpose it first.</p>
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
@@ -281,11 +284,11 @@ node.
 <span class="r-in"><span>  reference_graph <span class="op">=</span> <span class="va">ref_search_graph</span>, k <span class="op">=</span> <span class="fl">4</span>, metric <span class="op">=</span> <span class="st">"euclidean"</span>,</span></span>
 <span class="r-in"><span>  verbose <span class="op">=</span> <span class="cn">TRUE</span></span></span>
 <span class="r-in"><span><span class="op">)</span></span></span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> 03:48:11 Using alt metric 'sqeuclidean' for 'euclidean'</span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> 03:48:11 Initializing from random neighbors</span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> 03:48:11 Generating random k-nearest neighbor graph from reference with k = 4</span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> 03:48:11 Searching nearest neighbor graph with epsilon = 0.1 and max_search_fraction = 1</span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> 03:48:11 Finished</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> 05:03:20 Using alt metric 'sqeuclidean' for 'euclidean'</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> 05:03:20 Initializing from random neighbors</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> 05:03:20 Generating random k-nearest neighbor graph from reference with k = 4</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> 05:03:20 Searching nearest neighbor graph with epsilon = 0.1 and max_search_fraction = 1</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> 05:03:20 Finished</span>
 </code></pre></div>
     </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

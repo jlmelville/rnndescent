@@ -23,8 +23,14 @@ k_occur(idx, k = NULL, include_self = TRUE, n_reference = NULL)
   neighbor in place of `NA`. For query results such as those from
   [`graph_knn_query()`](https://jlmelville.github.io/rnndescent/dev/reference/graph_knn_query.md),
   labels refer to the reference data and can exceed the number of rows
-  in `idx`. You can also supply a sparse graph from
-  [`prepare_search_graph()`](https://jlmelville.github.io/rnndescent/dev/reference/prepare_search_graph.md).
+  in `idx`. For a sparse graph, use one row per observation or query and
+  one column per reference observation, as returned by
+  [`knn_to_sparse()`](https://jlmelville.github.io/rnndescent/dev/reference/knn_to_sparse.md).
+  Each stored entry counts, including a distance of zero. A search graph
+  from
+  [`prepare_search_graph()`](https://jlmelville.github.io/rnndescent/dev/reference/prepare_search_graph.md)
+  stores outgoing neighbors in columns. Use
+  `k_occur(Matrix::t(search_graph))` to count incoming edges.
 
 - k:
 
@@ -34,14 +40,9 @@ k_occur(idx, k = NULL, include_self = TRUE, n_reference = NULL)
 
 - include_self:
 
-  logical indicating whether the label `i` in `idx` is considered to be
-  a valid neighbor when found in row `i`. By default this is `TRUE`.
-  This can be set to `FALSE` when the labels in `idx` refer to the row
-  indices of `idx`, as in the case of results from
-  [`nnd_knn()`](https://jlmelville.github.io/rnndescent/dev/reference/nnd_knn.md).
-  In this case you may not want to consider the trivial case of an
-  object being a neighbor of itself. In all other cases leave this set
-  to `TRUE`.
+  If `FALSE`, exclude neighbor `i` from row `i` (the diagonal of a
+  sparse graph). Other observations at distance zero still count. Leave
+  this set to `TRUE` when queries and references are different datasets.
 
 - n_reference:
 

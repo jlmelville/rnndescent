@@ -45,9 +45,11 @@ prepare_search_graph(
 - graph:
 
   Neighbor graph for `data`, either a list with `n` by `k` matrices
-  `idx` and `dist` or a square sparse distance matrix as returned by
-  [`knn_to_sparse()`](https://jlmelville.github.io/rnndescent/dev/reference/knn_to_sparse.md).
-  Rows and neighbor IDs refer to the same observations.
+  `idx` and `dist` or a square `dgCMatrix` of distances. The outgoing
+  neighbors of observation `i` belong in row `i` of the list matrices or
+  column `i` of the sparse matrix. To convert a list, use
+  [`knn_to_sparse()`](https://jlmelville.github.io/rnndescent/dev/reference/knn_to_sparse.md)
+  with `transpose = TRUE`.
 
 - metric:
 
@@ -166,10 +168,10 @@ prepare_search_graph(
   Positive multiplier controlling the maximum number of outgoing edges
   per observation. The limit is
   `max(1, round(k * pruning_degree_multiplier))`, where `k` is the input
-  list width or the mean number of stored entries per sparse matrix row.
-  The closest neighbors in the merged graph are retained, regardless of
-  edge direction before merging. Set to `NULL` or `Inf` to skip this
-  limit.
+  list width or the mean number of stored entries per sparse matrix
+  column. The closest neighbors in the merged graph are retained,
+  regardless of edge direction before merging. Set to `NULL` or `Inf` to
+  skip this limit.
 
 - prune_reverse:
 
@@ -196,9 +198,12 @@ prepare_search_graph(
 
 ## Value
 
-a search graph for `data` based on `graph`, represented as a sparse
-matrix, suitable for use with
+A sparse `dgCMatrix` with the outgoing neighbors of observation `i` in
+column `i`. Pass this matrix directly to
 [`graph_knn_query()`](https://jlmelville.github.io/rnndescent/dev/reference/graph_knn_query.md).
+To count incoming edges with
+[`k_occur()`](https://jlmelville.github.io/rnndescent/dev/reference/k_occur.md),
+transpose it first.
 
 ## Details
 
@@ -277,9 +282,9 @@ iris_query_nn <- graph_knn_query(
   reference_graph = ref_search_graph, k = 4, metric = "euclidean",
   verbose = TRUE
 )
-#> 03:48:11 Using alt metric 'sqeuclidean' for 'euclidean'
-#> 03:48:11 Initializing from random neighbors
-#> 03:48:11 Generating random k-nearest neighbor graph from reference with k = 4
-#> 03:48:11 Searching nearest neighbor graph with epsilon = 0.1 and max_search_fraction = 1
-#> 03:48:11 Finished
+#> 05:03:20 Using alt metric 'sqeuclidean' for 'euclidean'
+#> 05:03:20 Initializing from random neighbors
+#> 05:03:20 Generating random k-nearest neighbor graph from reference with k = 4
+#> 05:03:20 Searching nearest neighbor graph with epsilon = 0.1 and max_search_fraction = 1
+#> 05:03:20 Finished
 ```

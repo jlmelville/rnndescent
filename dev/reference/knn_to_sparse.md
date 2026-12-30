@@ -25,7 +25,13 @@ knn_to_sparse(graph, n_reference = nrow(graph$idx), transpose = FALSE)
 
 - transpose:
 
-  Whether to put reference observations in rows.
+  Whether to put reference observations in rows. Use the default for
+  [`k_occur()`](https://jlmelville.github.io/rnndescent/dev/reference/k_occur.md).
+  Set `transpose = TRUE` for a graph you will pass to
+  [`prepare_search_graph()`](https://jlmelville.github.io/rnndescent/dev/reference/prepare_search_graph.md)
+  or
+  [`graph_knn_query()`](https://jlmelville.github.io/rnndescent/dev/reference/graph_knn_query.md).
+  Both expect the outgoing neighbors of each observation in a column.
 
 ## Value
 

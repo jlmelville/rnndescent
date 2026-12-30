@@ -897,48 +897,48 @@ edges, and prunes the result. Reversing an edge can give an anti-hub an
 incoming edge, although pruning may remove it again. Reversing edges
 also cannot connect components that were already disconnected.
 
-The downside of including all reversed edges in the neighbor graph is
-that the neighbor list of a hub is now going to be very large as it
-consists of the k nearest neighbors of the hub and then all the items
-that consider the hub a near neighbor, which by definition is a lot.
-This can make the search graph inefficient, as a disproportionate amount
-of time will be spent searching neighbors of the hub. The
-`diversify_prob` and `pruning_degree_multiplier` parameters are used to
-reduce back down the out-degree of each node (the number of out-going
-edges). This results in objects with a varying number of neighbors, in
-this case to a maximum of 22. This is about 50% larger than `k = 15` to
-account for the introduction of the reverse edges. Anti-hubs can be
-reintroduced due to the edge reduction, but hopefully the distribution
-of edges is a bit more equitable.
+Adding reverse edges can give a hub a very long list of neighbors. We
+could end up spending a lot of time searching just that one list. Here
+we’ve set `pruning_degree_multiplier = 1.5` to limit the number of
+outgoing edges from each point to `round(15 * 1.5)`, i.e. 22.
 
-Here is a summary and histogram of the k-occurrences of the search
-graph. Unlike the neighbor graph, this search graph has no self edges,
-so an anti-hub has k-occurrence zero:
+What about the *incoming* edges? In the sparse matrix returned by
+[`prepare_search_graph()`](https://jlmelville.github.io/rnndescent/dev/reference/prepare_search_graph.md),
+column 1 lists the points we can reach from point 1 in one step. For
+sparse input,
+[`k_occur()`](https://jlmelville.github.io/rnndescent/dev/reference/k_occur.md)
+counts the stored entries in each column, so we need to transpose the
+search graph to count incoming edges. The search graph has no self
+edges, so an anti-hub has k-occurrence zero.
 
 ``` r
 
-g1000d_sgko <- k_occur(g1000d_search_graph)
+g1000d_sgko <- k_occur(Matrix::t(g1000d_search_graph))
 hist(g1000d_sgko, main = "search graph k-occurrences", xlab = "k-occurrences")
 ```
 
-![Histogram of search graph k-occurrences, right-skewed with many low
-counts and a long
-tail.](hubness_files/figure-html/histogram-of-k-occurrences-of-search-graph-1.png)
+![Histogram of incoming edge counts in the search graph. Most points
+have ten or fewer incoming edges, with a long tail to the
+right.](hubness_files/figure-html/histogram-of-k-occurrences-of-search-graph-1.png)
 
 ``` r
 
 summary(g1000d_sgko)
 #>    Min. 1st Qu.  Median    Mean 3rd Qu.    Max. 
-#>   1.000   4.000   5.000   7.257   9.000  22.000
+#>   0.000   2.000   4.000   7.257   8.000 112.000
 sum(g1000d_sgko == 0)
-#> [1] 0
+#> [1] 47
 ```
 
-This is not *quite* as skewed as the neighbor graph, but there is still
-a lot of room for improvement.
+The most popular point has 112 incoming edges, well above the limit of
+22 on outgoing edges.
 
-At any rate, with the search graph in hand, we can now search it using
-our original data as a query:
+Now let’s use the original data as a query. For a sparse graph,
+[`graph_knn_query()`](https://jlmelville.github.io/rnndescent/dev/reference/graph_knn_query.md)
+expects the neighbors of each point in a column, so we pass it the
+search graph exactly as
+[`prepare_search_graph()`](https://jlmelville.github.io/rnndescent/dev/reference/prepare_search_graph.md)
+returned it.
 
 ``` r
 

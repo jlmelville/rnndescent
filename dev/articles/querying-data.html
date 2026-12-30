@@ -441,12 +441,12 @@ can’t give an exact mapping between the two values unfortunately.</p>
 <div class="section level3">
 <h3 id="degree-pruning">Degree Pruning<a class="anchor" aria-label="anchor" href="#degree-pruning"></a>
 </h3>
-<p><code>pruning_degree_multiplier</code> controls how many edges to
-remove after the occlusion pruning relative to the number of neighbors
-in the original nearest neighbor graph. The default is <code>1.5</code>
-which means to allow as many as 50% more edge than the original graph.
-So if the input graph was for <code>k = 15</code>, each item in the
-search graph will have at most <code>15 * 1.5 = 22</code> edges.</p>
+<p><code>pruning_degree_multiplier</code> limits the number of outgoing
+edges per item after occlusion pruning. With the default of
+<code>1.5</code> and <code>k = 15</code> neighbors in the original
+graph, we keep at most <code>round(15 * 1.5)</code>, i.e. 22, outgoing
+edges. There is no corresponding limit on how many other items can list
+the same item as a neighbor.</p>
 <p>Let’s see how this works on the <code>iris</code> neighbors:</p>
 <div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">42</span><span class="op">)</span></span>
@@ -456,24 +456,25 @@ search graph will have at most <code>15 * 1.5 = 22</code> edges.</p>
 <span>  diversify_prob <span class="op">=</span> <span class="fl">0.1</span>,</span>
 <span>  pruning_degree_multiplier <span class="op">=</span> <span class="fl">1.5</span></span>
 <span><span class="op">)</span></span></code></pre></div>
-<p>Because the returned search graph can contain different number of
-edges per item, the neighbor graph format isn’t suitable. Instead you
-get back a sparse matrix, specifically a <code>dgCMatrix</code>. Here’s
-a histogram of how the edges are distributed:</p>
+<p>After pruning, different items can have different numbers of
+neighbors. <code><a href="../reference/prepare_search_graph.html">prepare_search_graph()</a></code> returns a sparse matrix
+(a <code>dgCMatrix</code>) with one column per item. Each column lists
+the neighbors we can visit from that item, so counting the entries in
+each column gives us the out-degree.</p>
 <div class="sourceCode" id="cb14"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">search_graph_edges</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/diff.html" class="external-link">diff</a></span><span class="op">(</span><span class="va">iris_search_graph</span><span class="op">@</span><span class="va">p</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/graphics/hist.html" class="external-link">hist</a></span><span class="op">(</span></span>
 <span>  <span class="va">search_graph_edges</span>,</span>
-<span>  main <span class="op">=</span> <span class="st">"Distribution of search graph edges"</span>,</span>
-<span>  xlab <span class="op">=</span> <span class="st">"# edges"</span></span>
+<span>  main <span class="op">=</span> <span class="st">"Search graph out-degree"</span>,</span>
+<span>  xlab <span class="op">=</span> <span class="st">"Outgoing edges per item"</span></span>
 <span><span class="op">)</span></span></code></pre></div>
-<p><img src="querying-data_files/figure-html/iris-search-graph-histogram-1.png" class="r-plt" alt="Histogram of iris search graph degrees, showing the distribution of edge counts after pruning." width="700"></p>
+<p><img src="querying-data_files/figure-html/iris-search-graph-histogram-1.png" class="r-plt" alt="Histogram of the number of outgoing edges per iris observation after pruning." width="700"></p>
 <div class="sourceCode" id="cb15"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/range.html" class="external-link">range</a></span><span class="op">(</span><span class="va">search_graph_edges</span><span class="op">)</span></span>
 <span><span class="co">#&gt; [1]  8 17</span></span></code></pre></div>
-<p>The histogram shows how the degrees vary after diversification and
-pruning. The range above gives the smallest and largest degrees for this
-run.</p>
+<p>We can pass this matrix directly to <code><a href="../reference/graph_knn_query.html">graph_knn_query()</a></code>.
+To count incoming edges instead, use
+<code>k_occur(Matrix::t(iris_search_graph))</code> as in the <a href="hubness.html">hubness vignette</a>.</p>
 <div class="sourceCode" id="cb16"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">search_nbrs</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/graph_knn_query.html">graph_knn_query</a></span><span class="op">(</span></span>
 <span>  query <span class="op">=</span> <span class="va">iris_odd</span>,</span>

@@ -85,7 +85,11 @@ R's integer range. Labels start at 1. Zero and negative values mark
 missing neighbors. Use 0 for a missing neighbor in place of <code>NA</code>.
 For query results such as those from <code><a href="graph_knn_query.html">graph_knn_query()</a></code>, labels refer
 to the reference data and can exceed the number of rows in <code>idx</code>.
-You can also supply a sparse graph from <code><a href="prepare_search_graph.html">prepare_search_graph()</a></code>.</p></dd>
+For a sparse graph, use one row per observation or query and one
+column per reference observation, as returned by <code><a href="knn_to_sparse.html">knn_to_sparse()</a></code>.
+Each stored entry counts, including a distance of zero. A search graph
+from <code><a href="prepare_search_graph.html">prepare_search_graph()</a></code> stores outgoing neighbors in columns.
+Use <code>k_occur(Matrix::t(search_graph))</code> to count incoming edges.</p></dd>
 
 
 <dt id="arg-k">k<a class="anchor" aria-label="anchor" href="#arg-k"></a></dt>
@@ -95,13 +99,10 @@ used. Ignored if <code>idx</code> is sparse.</p></dd>
 
 
 <dt id="arg-include-self">include_self<a class="anchor" aria-label="anchor" href="#arg-include-self"></a></dt>
-<dd><p>logical indicating whether the label <code>i</code> in
-<code>idx</code> is considered to be a valid neighbor when found in row <code>i</code>.
-By default this is <code>TRUE</code>. This can be set to <code>FALSE</code> when the
-labels in <code>idx</code> refer to the row indices of <code>idx</code>, as in the
-case of results from <code><a href="nnd_knn.html">nnd_knn()</a></code>. In this case you may not want
-to consider the trivial case of an object being a neighbor of itself. In
-all other cases leave this set to <code>TRUE</code>.</p></dd>
+<dd><p>If <code>FALSE</code>, exclude neighbor <code>i</code> from row <code>i</code> (the
+diagonal of a sparse graph). Other observations at distance zero still
+count. Leave this set to <code>TRUE</code> when queries and references are different
+datasets.</p></dd>
 
 
 <dt id="arg-n-reference">n_reference<a class="anchor" aria-label="anchor" href="#arg-n-reference"></a></dt>

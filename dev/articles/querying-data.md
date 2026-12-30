@@ -384,12 +384,11 @@ values unfortunately.
 
 ### Degree Pruning
 
-`pruning_degree_multiplier` controls how many edges to remove after the
-occlusion pruning relative to the number of neighbors in the original
-nearest neighbor graph. The default is `1.5` which means to allow as
-many as 50% more edge than the original graph. So if the input graph was
-for `k = 15`, each item in the search graph will have at most
-`15 * 1.5 = 22` edges.
+`pruning_degree_multiplier` limits the number of outgoing edges per item
+after occlusion pruning. With the default of `1.5` and `k = 15`
+neighbors in the original graph, we keep at most `round(15 * 1.5)`,
+i.e. 22, outgoing edges. There is no corresponding limit on how many
+other items can list the same item as a neighbor.
 
 Let’s see how this works on the `iris` neighbors:
 
@@ -404,23 +403,23 @@ iris_search_graph <- prepare_search_graph(
 )
 ```
 
-Because the returned search graph can contain different number of edges
-per item, the neighbor graph format isn’t suitable. Instead you get back
-a sparse matrix, specifically a `dgCMatrix`. Here’s a histogram of how
-the edges are distributed:
+After pruning, different items can have different numbers of neighbors.
+[`prepare_search_graph()`](https://jlmelville.github.io/rnndescent/dev/reference/prepare_search_graph.md)
+returns a sparse matrix (a `dgCMatrix`) with one column per item. Each
+column lists the neighbors we can visit from that item, so counting the
+entries in each column gives us the out-degree.
 
 ``` r
 
 search_graph_edges <- diff(iris_search_graph@p)
 hist(
   search_graph_edges,
-  main = "Distribution of search graph edges",
-  xlab = "# edges"
+  main = "Search graph out-degree",
+  xlab = "Outgoing edges per item"
 )
 ```
 
-![Histogram of iris search graph degrees, showing the distribution of
-edge counts after
+![Histogram of the number of outgoing edges per iris observation after
 pruning.](querying-data_files/figure-html/iris-search-graph-histogram-1.png)
 
 ``` r
@@ -429,9 +428,11 @@ range(search_graph_edges)
 #> [1]  8 17
 ```
 
-The histogram shows how the degrees vary after diversification and
-pruning. The range above gives the smallest and largest degrees for this
-run.
+We can pass this matrix directly to
+[`graph_knn_query()`](https://jlmelville.github.io/rnndescent/dev/reference/graph_knn_query.md).
+To count incoming edges instead, use
+`k_occur(Matrix::t(iris_search_graph))` as in the [hubness
+vignette](https://jlmelville.github.io/rnndescent/dev/articles/hubness.md).
 
 ``` r
 
