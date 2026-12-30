@@ -319,11 +319,11 @@ iris_nn <- nnd_knn(iris, k = 4, metric = "manhattan", n_threads = 1)
 
 # Use verbose flag to see information about progress
 iris_nn <- nnd_knn(iris, k = 4, metric = "euclidean", verbose = TRUE)
-#> 18:09:13 Using alt metric 'sqeuclidean' for 'euclidean'
-#> 18:09:13 Initializing neighbors using 'rand' method
-#> 18:09:13 Generating random k-nearest neighbor graph with k = 4
-#> 18:09:13 Running nearest neighbor descent for 7 iterations
-#> 18:09:13 Finished
+#> 03:47:23 Using alt metric 'sqeuclidean' for 'euclidean'
+#> 03:47:23 Initializing neighbors using 'rand' method
+#> 03:47:23 Generating random k-nearest neighbor graph with k = 4
+#> 03:47:23 Running nearest neighbor descent for 7 iterations
+#> 03:47:23 Finished
 
 # Nearest neighbor descent uses random initialization, but you can pass any
 # approximation using the init argument (as long as the metrics used to
@@ -333,11 +333,11 @@ iris_nn <- random_knn(iris, k = 4, metric = "euclidean")
 iris_nn <- nnd_knn(
   iris, init = iris_nn, metric = "euclidean", verbose = TRUE
 )
-#> 18:09:13 Using alt metric 'sqeuclidean' for 'euclidean'
-#> 18:09:13 Initializing from user-supplied graph
-#> 18:09:13 Applying metric correction to initial distances from 'euclidean' to 'sqeuclidean'
-#> 18:09:13 Running nearest neighbor descent for 7 iterations
-#> 18:09:13 Finished
+#> 03:47:23 Using alt metric 'sqeuclidean' for 'euclidean'
+#> 03:47:23 Initializing from user-supplied graph
+#> 03:47:23 Applying metric correction to initial distances from 'euclidean' to 'sqeuclidean'
+#> 03:47:23 Running nearest neighbor descent for 7 iterations
+#> 03:47:23 Finished
 
 # Number of iterations controls how much optimization is attempted. A smaller
 # value will run faster but give poorer results

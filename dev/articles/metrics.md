@@ -29,9 +29,10 @@ look in that reference for an exact definition.
   known as the L-infinity norm (L\_\infty).
 - `"correlation"`: 1 minus the [Pearson
   correlation](https://en.wikipedia.org/wiki/Pearson_correlation_coefficient).
-  The distance between two all-zero vectors is 0 for dense and sparse
-  input. This is a package convention: Pearson correlation is undefined
-  for zero-variance vectors.
+  Pearson correlation is undefined for constant vectors. For dense and
+  sparse input, the package returns distance 0 when both vectors are
+  constant, even if their values differ, and 1 when only one is
+  constant.
 - `"cosine"`: 1 minus the [cosine
   similarity](https://en.wikipedia.org/wiki/Cosine_similarity).
 - `"dice"`: 1 minus the [Dice
@@ -62,7 +63,8 @@ look in that reference for an exact definition.
   distance](https://en.wikipedia.org/wiki/Hellinger_distance). This is
   intended for probability distributions: use non-negative values, such
   as probabilities or counts. The calculation accounts for each row’s
-  total, so the values need not sum to `1`.
+  total, so the values need not sum to `1`. Two all-zero vectors have
+  distance 0. If just one vector is all zeros, the distance is 1.
 - `"jaccard"`: 1 minus the [Jaccard
   index](https://en.wikipedia.org/wiki/Jaccard_index), also known as the
   Tanimoto coefficient. Intended for binary data.
@@ -147,6 +149,15 @@ distances in single precision (`float`). R returns a double-precision
 `dist` matrix, but the conversion to single precision can already have
 erased a difference between nearby points. The k-d tree uses double
 precision throughout.
+
+For dense numeric brute-force searches with correlation or Hellinger
+distance, rnndescent normalizes the single-precision features in double
+precision. The normalized buffer uses eight bytes per feature value
+during the search. Tree projections still use the original coordinates.
+Rebuild an existing index with
+[`rnnd_build()`](https://jlmelville.github.io/rnndescent/dev/reference/rnnd_build.md)
+if incorrect distances affected its graph. Preparing it again preserves
+the stored graph.
 
 For example, these two points differ by one unit in the first
 coordinate. In single precision both coordinates of the two points

@@ -114,9 +114,10 @@ so you may want to look in that reference for an exact definition.</p>
 also known as the L-infinity norm (<span class="math inline">L_\infty</span>).</li>
 <li>
 <code>"correlation"</code>: 1 minus the <a href="https://en.wikipedia.org/wiki/Pearson_correlation_coefficient" class="external-link">Pearson
-correlation</a>. The distance between two all-zero vectors is 0 for
-dense and sparse input. This is a package convention: Pearson
-correlation is undefined for zero-variance vectors.</li>
+correlation</a>. Pearson correlation is undefined for constant vectors.
+For dense and sparse input, the package returns distance 0 when both
+vectors are constant, even if their values differ, and 1 when only one
+is constant.</li>
 <li>
 <code>"cosine"</code>: 1 minus the <a href="https://en.wikipedia.org/wiki/Cosine_similarity" class="external-link">cosine
 similarity</a>.</li>
@@ -155,7 +156,8 @@ encountered.</li>
 distance</a>. This is intended for probability distributions: use
 non-negative values, such as probabilities or counts. The calculation
 accounts for each row’s total, so the values need not sum to
-<code>1</code>.</li>
+<code>1</code>. Two all-zero vectors have distance 0. If just one vector
+is all zeros, the distance is 1.</li>
 <li>
 <code>"jaccard"</code>: 1 minus the <a href="https://en.wikipedia.org/wiki/Jaccard_index" class="external-link">Jaccard index</a>,
 also known as the Tanimoto coefficient. Intended for binary data.</li>
@@ -259,6 +261,13 @@ distances in single precision (<code>float</code>). R returns a
 double-precision <code>dist</code> matrix, but the conversion to single
 precision can already have erased a difference between nearby points.
 The k-d tree uses double precision throughout.</p>
+<p>For dense numeric brute-force searches with correlation or Hellinger
+distance, rnndescent normalizes the single-precision features in double
+precision. The normalized buffer uses eight bytes per feature value
+during the search. Tree projections still use the original coordinates.
+Rebuild an existing index with <code><a href="../reference/rnnd_build.html">rnnd_build()</a></code> if incorrect
+distances affected its graph. Preparing it again preserves the stored
+graph.</p>
 <p>For example, these two points differ by one unit in the first
 coordinate. In single precision both coordinates of the two points
 compare equal.</p>
