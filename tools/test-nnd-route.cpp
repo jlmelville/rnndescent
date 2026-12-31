@@ -35,6 +35,18 @@ public:
   }
 };
 
+void check_edge_cache_row_offset() {
+  // All IDs fit in a byte, but the last row starts at slot 256.
+  tdoann::NNDHeap<float, uint8_t> heap(33, 8);
+  for (std::size_t i = 0; i < heap.idx.size(); ++i) {
+    heap.idx[i] = static_cast<uint8_t>(i % heap.n_nbrs);
+  }
+  heap.idx.back() = 31;
+  const auto cache = tdoann::EdgeCache<uint8_t>::from_graph(heap);
+  assert(cache.contains(31, 32));
+  assert(!cache.contains(7, 32));
+}
+
 void check_join_windows(const TestExecutor &executor) {
   using Join = tdoann::ParallelLocalJoin<float, uint32_t>;
   constexpr uint32_t width = Join::window_size;
@@ -97,6 +109,7 @@ int main() {
   assert(rejected);
 
   const TestExecutor executor;
+  check_edge_cache_row_offset();
   check_join_windows(executor);
   rnndescent::RowUpdateQueues<float, uint32_t> queues;
   using Edge = tdoann::ParallelLocalJoin<float, uint32_t>::Update;

@@ -201,11 +201,12 @@ public:
   EdgeCache(std::size_t n_points, std::size_t n_nbrs,
             const std::vector<Idx> &idx_data)
       : seen(n_points) {
-    for (Idx i = 0, innbrs = 0; i < n_points; i++, innbrs += n_nbrs) {
-      for (std::size_t j = 0, idx_ij = innbrs; j < n_nbrs; j++, idx_ij++) {
-        auto idx_p = idx_data[idx_ij];
+    for (std::size_t i = 0; i < n_points; ++i) {
+      const auto start = detail::heap_row_offset(i, n_nbrs);
+      for (std::size_t j = 0; j < n_nbrs; ++j) {
+        const auto idx_p = idx_data[start + j];
         if (i > idx_p) {
-          seen[idx_p].emplace(i);
+          seen[idx_p].emplace(static_cast<Idx>(i));
         } else {
           seen[i].emplace(idx_p);
         }
