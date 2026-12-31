@@ -18,7 +18,8 @@ graph_knn_query(
   use_alt_metric = TRUE,
   n_threads = 0,
   verbose = FALSE,
-  obs = "R"
+  obs = "R",
+  return_distances = TRUE
 )
 ```
 
@@ -233,14 +234,19 @@ graph_knn_query(
   observations in columns. Use the same orientation for `query` and
   `reference`. A supplied neighbor matrix still has one row per query.
 
+- return_distances:
+
+  If `FALSE`, return only the neighbor indices. The search still uses
+  distances to rank neighbors but skips creating the final distance
+  matrix.
+
 ## Value
 
-the approximate nearest neighbor graph as a list containing:
-
-- `idx` a `n` by `k` matrix containing the nearest neighbor indices
-  specifying the row of the neighbor in `reference`.
-
-- `dist` a `n` by `k` matrix containing the nearest neighbor distances.
+By default, a list of two matrices with one row per query and `k`
+columns. `idx` contains the 1-based indices of the nearest reference
+observations and `dist` contains their distances in the requested
+metric. With `return_distances = FALSE`, the result is the integer
+matrix `idx` alone.
 
 ## Details
 
@@ -281,11 +287,11 @@ iris_ref_graph <- nnd_knn(iris_ref, k = 4)
 iris_query_nn <- graph_knn_query(iris_query, iris_ref, iris_ref_graph,
   k = 4, metric = "euclidean", verbose = TRUE
 )
-#> 01:49:29 Using alt metric 'sqeuclidean' for 'euclidean'
-#> 01:49:29 Initializing from random neighbors
-#> 01:49:29 Generating random k-nearest neighbor graph from reference with k = 4
-#> 01:49:29 Searching nearest neighbor graph with epsilon = 0.1 and max_search_fraction = 1
-#> 01:49:29 Finished
+#> 04:02:18 Using alt metric 'sqeuclidean' for 'euclidean'
+#> 04:02:18 Initializing from random neighbors
+#> 04:02:18 Generating random k-nearest neighbor graph from reference with k = 4
+#> 04:02:18 Searching nearest neighbor graph with epsilon = 0.1 and max_search_fraction = 1
+#> 04:02:18 Finished
 
 # A more complete example, converting the initial knn into a search graph
 # and using a filtered random projection forest to initialize the search

@@ -21,7 +21,8 @@ rnnd_query(
   init = NULL,
   n_threads = 0,
   verbose = FALSE,
-  obs = "R"
+  obs = "R",
+  return_distances = TRUE
 )
 ```
 
@@ -109,14 +110,19 @@ rnnd_query(
   query per column. A supplied neighbor matrix still has one row per
   query.
 
+- return_distances:
+
+  If `FALSE`, return only the neighbor indices. The search still uses
+  distances to rank neighbors but skips creating the final distance
+  matrix.
+
 ## Value
 
-A neighbor graph with two matrices and one row per query.
-
-- `idx` contains the 1-based indices of the neighbors in the reference
-  data.
-
-- `dist` contains their distances in the requested metric.
+By default, a list of two matrices with one row per query and `k`
+columns. `idx` contains the 1-based indices of the nearest reference
+observations and `dist` contains their distances in the requested
+metric. With `return_distances = FALSE`, the result is the integer
+matrix `idx` alone.
 
 ## Details
 
@@ -156,4 +162,7 @@ iris_odd_nbrs <- rnnd_query(index = iris_even_index, query = iris_odd, k = 4)
 exact <- brute_force_knn_query(iris_odd, iris_even, k = 4)
 neighbor_overlap(iris_odd_nbrs, exact)
 #> [1] 0.9166667
+
+# Get just the reference indices for each query.
+ids <- rnnd_query(iris_even_index, iris_odd, k = 4, return_distances = FALSE)
 ```

@@ -86,7 +86,8 @@ method of Harwood and Drummond (2016).</p>
 <span>  init <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  n_threads <span class="op">=</span> <span class="fl">0</span>,</span>
 <span>  verbose <span class="op">=</span> <span class="cn">FALSE</span>,</span>
-<span>  obs <span class="op">=</span> <span class="st">"R"</span></span>
+<span>  obs <span class="op">=</span> <span class="st">"R"</span>,</span>
+<span>  return_distances <span class="op">=</span> <span class="cn">TRUE</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -169,12 +170,21 @@ A prepared index uses its own forest and requires <code>init = NULL</code>.</p><
 one query per column. A supplied neighbor matrix still has one row
 per query.</p></dd>
 
+
+<dt id="arg-return-distances">return_distances<a class="anchor" aria-label="anchor" href="#arg-return-distances"></a></dt>
+<dd><p>If <code>FALSE</code>, return only the neighbor indices.
+The search still uses distances to rank neighbors but skips creating
+the final distance matrix.</p></dd>
+
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
-    <p>A neighbor graph with two matrices and one row per query.</p><ul><li><p><code>idx</code> contains the 1-based indices of the neighbors in the reference data.</p></li>
-<li><p><code>dist</code> contains their distances in the requested metric.</p></li>
-</ul></div>
+    <p>By default, a list of two matrices with one row per query and
+<code>k</code> columns. <code>idx</code> contains the 1-based indices of the nearest reference
+observations and <code>dist</code> contains their distances in the requested metric.
+With <code>return_distances = FALSE</code>, the result is the integer matrix
+<code>idx</code> alone.</p>
+    </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
     <p>To estimate recall, run <code><a href="brute_force_knn_query.html">brute_force_knn_query()</a></code> on a sample of your
@@ -213,6 +223,9 @@ search in high-dimensional data.
 <span class="r-in"><span><span class="va">exact</span> <span class="op">&lt;-</span> <span class="fu"><a href="brute_force_knn_query.html">brute_force_knn_query</a></span><span class="op">(</span><span class="va">iris_odd</span>, <span class="va">iris_even</span>, k <span class="op">=</span> <span class="fl">4</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="fu"><a href="neighbor_overlap.html">neighbor_overlap</a></span><span class="op">(</span><span class="va">iris_odd_nbrs</span>, <span class="va">exact</span><span class="op">)</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> [1] 0.9166667</span>
+<span class="r-in"><span></span></span>
+<span class="r-in"><span><span class="co"># Get just the reference indices for each query.</span></span></span>
+<span class="r-in"><span><span class="va">ids</span> <span class="op">&lt;-</span> <span class="fu">rnnd_query</span><span class="op">(</span><span class="va">iris_even_index</span>, <span class="va">iris_odd</span>, k <span class="op">=</span> <span class="fl">4</span>, return_distances <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span></span>
 <span class="r-in"><span></span></span>
 </code></pre></div>
     </div>
