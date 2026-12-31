@@ -77,7 +77,7 @@ search forests.</p>
 
     <div class="section level2">
     <h2 id="ref-usage">Usage<a class="anchor" aria-label="anchor" href="#ref-usage"></a></h2>
-    <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="fu">rnnd_prepare</span><span class="op">(</span><span class="va">index</span><span class="op">)</span></span></code></pre></div>
+    <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="fu">rnnd_prepare</span><span class="op">(</span><span class="va">index</span>, search_forest <span class="op">=</span> <span class="cn">NULL</span><span class="op">)</span></span></code></pre></div>
     </div>
 
     <div class="section level2">
@@ -85,8 +85,16 @@ search forests.</p>
 
 
 <dl><dt id="arg-index">index<a class="anchor" aria-label="anchor" href="#arg-index"></a></dt>
-<dd><p>An index from <code><a href="rnnd_build.html">rnnd_build()</a></code> with a
-compatible search forest.</p></dd>
+<dd><p>An index from <code><a href="rnnd_build.html">rnnd_build()</a></code>.</p></dd>
+
+
+<dt id="arg-search-forest">search_forest<a class="anchor" aria-label="anchor" href="#arg-search-forest"></a></dt>
+<dd><p>If <code>NULL</code>, use the search forest stored in <code>index</code>.
+Supply a forest from <code><a href="rpf_build.html">rpf_build()</a></code> to change the number of trees, leaf
+size or tree depth without rebuilding the graph, or to prepare an index
+built without trees. Use the same reference data in the same order and
+the same <code>metric</code> as the index. The forest's <code>use_alt_metric</code> setting
+applies to the search.</p></dd>
 
 </dl></div>
     <div class="section level2">
@@ -101,10 +109,10 @@ collection releases the native memory when the handle is no longer in use.
 Unloading the package also releases the snapshot and invalidates the handle.
 To use the index in another session, save the original index and prepare it
 again after loading it.</p>
-<p>If you built a dense or sparse <code>"spearmanr"</code> index with rnndescent 0.3.0
-or earlier, check for observations with the same value for every feature.
-If there are any, rebuild the index from the original data with
-<code><a href="rnnd_build.html">rnnd_build()</a></code>. Preparing the old index preserves its graph and search trees.</p>
+<p>If a distance correction affects a saved index, rebuild it from the
+original data with <code><a href="rnnd_build.html">rnnd_build()</a></code>. See the upgrade notes in NEWS for
+Spearman, correlation, Hellinger and cosine distances.
+Supplying a new forest leaves the old search graph in place.</p>
 <p>Preparation applies any metric-specific reference preprocessing once.
 For dense <code>"spearmanr"</code>, the native snapshot stores reference ranks and
 queries rank their features once for distance scoring. Dense logical
@@ -115,17 +123,40 @@ indexes and may affect the ordering of near ties.</p>
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>
-    <div class="dont-index"><p><code><a href="rnnd_query.html">rnnd_query()</a></code>, <code><a href="rnnd_build.html">rnnd_build()</a></code></p></div>
+    <div class="dont-index"><p><code><a href="rnnd_query.html">rnnd_query()</a></code>, <code><a href="rnnd_build.html">rnnd_build()</a></code>, <code><a href="rpf_build.html">rpf_build()</a></code></p></div>
     </div>
 
     <div class="section level2">
     <h2 id="ref-examples">Examples<a class="anchor" aria-label="anchor" href="#ref-examples"></a></h2>
-    <div class="sourceCode"><pre class="sourceCode r"><code><span class="r-in"><span><span class="va">index</span> <span class="op">&lt;-</span> <span class="fu"><a href="rnnd_build.html">rnnd_build</a></span><span class="op">(</span><span class="va">iris</span><span class="op">[</span><span class="fl">1</span><span class="op">:</span><span class="fl">75</span>, <span class="op">]</span>, k <span class="op">=</span> <span class="fl">5</span><span class="op">)</span></span></span>
+    <div class="sourceCode"><pre class="sourceCode r"><code><span class="r-in"><span><span class="va">reference</span> <span class="op">&lt;-</span> <span class="va">iris</span><span class="op">[</span><span class="fl">1</span><span class="op">:</span><span class="fl">75</span>, <span class="fl">1</span><span class="op">:</span><span class="fl">4</span><span class="op">]</span></span></span>
+<span class="r-in"><span><span class="va">query</span> <span class="op">&lt;-</span> <span class="va">iris</span><span class="op">[</span><span class="fl">76</span><span class="op">:</span><span class="fl">80</span>, <span class="fl">1</span><span class="op">:</span><span class="fl">4</span><span class="op">]</span></span></span>
+<span class="r-in"><span><span class="va">index</span> <span class="op">&lt;-</span> <span class="fu"><a href="rnnd_build.html">rnnd_build</a></span><span class="op">(</span><span class="va">reference</span>, k <span class="op">=</span> <span class="fl">5</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="va">prepared</span> <span class="op">&lt;-</span> <span class="fu">rnnd_prepare</span><span class="op">(</span><span class="va">index</span><span class="op">)</span></span></span>
-<span class="r-in"><span><span class="fu"><a href="rnnd_query.html">rnnd_query</a></span><span class="op">(</span><span class="va">prepared</span>, <span class="va">iris</span><span class="op">[</span><span class="fl">76</span><span class="op">:</span><span class="fl">80</span>, <span class="op">]</span>, k <span class="op">=</span> <span class="fl">5</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="fu"><a href="rnnd_query.html">rnnd_query</a></span><span class="op">(</span><span class="va">prepared</span>, <span class="va">query</span>, k <span class="op">=</span> <span class="fl">5</span><span class="op">)</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> $idx</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>      [,1] [,2] [,3] [,4] [,5]</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> [1,]   66   59   75   52   55</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [2,]   59   53   55   51   66</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [3,]   53   55   51   59   57</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [4,]   64   62   56   74   67</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [5,]   70   65   68   54   63</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> $dist</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>           [,1]      [,2]      [,3]      [,4]      [,5]</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [1,] 0.1414212 0.2449488 0.2645749 0.3162277 0.3162277</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [2,] 0.3162282 0.3464101 0.3741661 0.4582576 0.5099021</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [3,] 0.3162279 0.5291503 0.5567767 0.5830953 0.5916078</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [4,] 0.2449488 0.3316626 0.3741660 0.3872982 0.4123106</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [5,] 0.4358899 0.4472136 0.6164414 0.6855654 0.7071068</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
+<span class="r-in"><span></span></span>
+<span class="r-in"><span><span class="co"># Try two search trees on the same graph.</span></span></span>
+<span class="r-in"><span><span class="va">forest</span> <span class="op">&lt;-</span> <span class="fu"><a href="rpf_build.html">rpf_build</a></span><span class="op">(</span><span class="va">reference</span>, n_trees <span class="op">=</span> <span class="fl">2</span>, leaf_size <span class="op">=</span> <span class="fl">15</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="va">prepared2</span> <span class="op">&lt;-</span> <span class="fu">rnnd_prepare</span><span class="op">(</span><span class="va">index</span>, search_forest <span class="op">=</span> <span class="va">forest</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="fu"><a href="rnnd_query.html">rnnd_query</a></span><span class="op">(</span><span class="va">prepared2</span>, <span class="va">query</span>, k <span class="op">=</span> <span class="fl">5</span><span class="op">)</span></span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> $idx</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>      [,1] [,2] [,3] [,4] [,5]</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [1,]   66   59   75   55   52</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> [2,]   59   53   55   51   66</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> [3,]   53   55   51   59   57</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> [4,]   64   62   56   74   67</span>

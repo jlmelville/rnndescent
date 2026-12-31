@@ -89,12 +89,15 @@ rnnd_query(
   its stored search forest, or random neighbors if it has no forest. To
   choose the starting points, supply a matrix of reference indices, a
   graph list with `idx` and optional `dist`, or a compatible random
-  projection forest. For a matrix or graph, supply one row per query,
-  nearest first. Only the first `k` columns are used, even when `dist`
-  is supplied. See
+  projection forest. Build the forest with the same reference data in
+  the same order and the same `metric` as the index. The forest's
+  `use_alt_metric` setting applies to the search. For a matrix or graph,
+  supply one row per query, nearest first. Only the first `k` columns
+  are used, even when `dist` is supplied. See
   [`graph_knn_query()`](https://jlmelville.github.io/rnndescent/dev/reference/graph_knn_query.md)
-  for details. A prepared index uses its own forest and requires
-  `init = NULL`.
+  for details. A prepared index requires `init = NULL`. Choose its
+  forest when calling
+  [`rnnd_prepare()`](https://jlmelville.github.io/rnndescent/dev/reference/rnnd_prepare.md).
 
 - n_threads:
 
@@ -131,9 +134,10 @@ To estimate recall, run
 on a sample of your queries using the full reference data, the same
 metric and the same `k`. Compare the two results for those queries with
 [`neighbor_overlap()`](https://jlmelville.github.io/rnndescent/dev/reference/neighbor_overlap.md).
-Both searches use single precision internally. If several neighbors tie
-for the last place, the two searches can return different neighbors at
-the same distance.
+Both searches convert numeric inputs to single precision. For dense
+correlation and Hellinger searches, brute force normalizes those inputs
+in double precision. If several neighbors tie for the last place, the
+two searches can return different neighbors at the same distance.
 
 ## References
 

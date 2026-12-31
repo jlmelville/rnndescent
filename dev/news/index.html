@@ -57,8 +57,26 @@
 
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="development version" id="rnndescent-development-version">rnndescent (development version)<a class="anchor" aria-label="anchor" href="#rnndescent-development-version"></a></h2>
-<ul><li><p><code><a href="../reference/rnnd_query.html">rnnd_query()</a></code> and <code><a href="../reference/graph_knn_query.html">graph_knn_query()</a></code> now accept <code>return_distances = FALSE</code> to return the neighbor index matrix alone. This skips allocating the final distance matrix and works with both ordinary and prepared indexes.</p></li>
-<li><p>Random projection trees now give every pair of distinct observations in a node the same chance of defining the split. Rebuilding a forest or a tree-initialized neighbor graph can give different results with the same seed. Saved forests and indexes remain usable without rebuilding. Using trees to initialize NN-Descent can also change which random numbers R draws next. If a later step needs reproducible draws, call <code><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed()</a></code> again before it.</p></li>
+<div class="section level3">
+<h3 id="upgrading-development-version">Upgrading<a class="anchor" aria-label="anchor" href="#upgrading-development-version"></a></h3>
+<ul><li>
+<strong>Most saved indexes from 0.3.0 or earlier can be used as they are.</strong> For example, if you use Euclidean distance, you can keep your existing index and graph.</li>
+<li>
+<strong>Check whether you need to rebuild.</strong> Distance fixes can affect Spearman with constant rows, correlation with constant or nearly constant rows, Hellinger with very similar distributions, and cosine with very small or large vectors. If these apply, rebuild from the original data. Rerun <code><a href="../reference/rnnd_build.html">rnnd_build()</a></code> for an index or the function you used to create your graph. <code><a href="../reference/rnnd_prepare.html">rnnd_prepare()</a></code> alone keeps the old graph.</li>
+<li>
+<strong>If you reuse starting neighbors in <code><a href="../reference/rnnd_knn.html">rnnd_knn()</a></code></strong>, pass <code>init = old_graph$idx</code> to recalculate their distances.</li>
+<li>
+<strong>If a model uses neighbor distances</strong>, recheck its predictions or embeddings after upgrading. Distances can change even when the neighbor indices stay the same.</li>
+<li>
+<strong>If you supply a forest to <code><a href="../reference/rnnd_query.html">rnnd_query()</a></code></strong>, use the same metric as the index. Previously, a different metric silently changed the search. This now gives an error. Omit <code>init</code> to use the index’s own forest.</li>
+<li>
+<strong>If a later step depends on the random seed</strong>, call <code><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed()</a></code> again before that step. Building trees can change subsequent random draws.</li>
+</ul></div>
+<div class="section level3">
+<h3 id="other-changes-development-version">Other changes<a class="anchor" aria-label="anchor" href="#other-changes-development-version"></a></h3>
+<ul><li><p><code>rnnd_prepare(index, search_forest = forest)</code> lets you try a different forest from <code><a href="../reference/rpf_build.html">rpf_build()</a></code> without rebuilding the graph. You can also prepare an index built without trees.</p></li>
+<li><p>Random projection trees now give every pair of distinct observations in a node the same chance of defining the split. Rebuilding a forest or a tree-initialized graph can give different results with the same seed. Saved forests retain their original splits.</p></li>
+<li><p><code><a href="../reference/rnnd_query.html">rnnd_query()</a></code> and <code><a href="../reference/graph_knn_query.html">graph_knn_query()</a></code> now accept <code>return_distances = FALSE</code> to return the neighbor index matrix alone. This skips allocating the final distance matrix and works with both ordinary and prepared indexes.</p></li>
 <li><p>With <code>epsilon = 0</code>, <code><a href="../reference/graph_knn_query.html">graph_knn_query()</a></code> and <code><a href="../reference/rnnd_query.html">rnnd_query()</a></code> now explore neighbors at the current distance limit when it is positive. Previously, with <code>k = 1</code> the search always returned its starting point.</p></li>
 <li><p><code><a href="../reference/knn_components.html">knn_components()</a></code> identifies connected groups in a neighbor graph. <code><a href="../reference/mutual_mask.html">mutual_mask()</a></code> selects reciprocal neighbors and can retain a minimum number of neighbors per row. Use <code><a href="../reference/component_links.html">component_links()</a></code> with neighbor lists or the original data and <code><a href="../reference/component_forest.html">component_forest()</a></code> to find connecting edges without changing the graph.</p></li>
 <li><p><code><a href="../reference/kdtree_knn.html">kdtree_knn()</a></code> and <code><a href="../reference/kdtree_knn.html">kdtree_knn_query()</a></code> find exact Euclidean neighbors in two or three dimensions using double precision. Set <code>exclude_self = TRUE</code> in <code><a href="../reference/kdtree_knn.html">kdtree_knn()</a></code> to skip each point while keeping other points at the same coordinates. Closely spaced neighbors can differ from the existing single-precision brute force results.</p></li>
@@ -71,9 +89,8 @@
 <li><p><code><a href="../reference/k_occur.html">k_occur()</a></code> now reports an error for <code>NA</code> neighbor indices, which could crash R. Use zero for missing neighbors. Fractional indices and fractional values of <code>k</code> are also rejected.</p></li>
 <li><p>Correlation searches now distinguish small variations around a large mean and give distance zero between constant rows of different values. Previously, an anticorrelated row could rank ahead of an uncorrelated row.</p></li>
 <li><p>Hellinger searches now distinguish close distributions from exact matches more accurately, including on wide data and with very small or large weights. Small positive distances could previously be reported as zero.</p></li>
-<li><p>If either issue affects a saved correlation or Hellinger index, rebuild it with <code><a href="../reference/rnnd_build.html">rnnd_build()</a></code> to update the graph and search trees.</p></li>
 <li><p>Sparse searches with <code>metric = "spearmanr"</code> now retain neighbors for constant rows, including all-zero rows. The distance is zero when both rows are constant and one when only one is constant.</p></li>
-<li><p>Dense Spearman searches now give a distance of exactly one between a constant row and a varying row, even with thousands of features. This can change which tied neighbors are returned. If your dense or sparse Spearman index contains constant rows, rebuild it with <code><a href="../reference/rnnd_build.html">rnnd_build()</a></code> to update its graph and search trees.</p></li>
+<li><p>Dense Spearman searches now give a distance of exactly one between a constant row and a varying row, even with thousands of features. This can change which tied neighbors are returned.</p></li>
 <li><p><code><a href="../reference/nnd_knn.html">nnd_knn()</a></code>, <code><a href="../reference/rnnd_knn.html">rnnd_knn()</a></code> and <code><a href="../reference/rnnd_build.html">rnnd_build()</a></code> now infer <code>k</code> from an initial index matrix when <code>k = NULL</code>. Supplied graphs now get the same checks on <code>k</code> as random and tree initialization.</p></li>
 <li><p><code><a href="../reference/neighbor_overlap.html">neighbor_overlap()</a></code> checks that <code>k</code> fits both graphs and returns <code>NaN</code> for graphs with no rows. <code><a href="../reference/rnnd_build.html">rnnd_build()</a></code> and <code><a href="../reference/prepare_search_graph.html">prepare_search_graph()</a></code> reject invalid pruning controls before drawing random numbers.</p></li>
 <li><p>Serial graph searches, random filling of missing neighbors and graph pruning now check for user interrupts during long calls, including when <code>verbose = FALSE</code>.</p></li>
@@ -91,6 +108,7 @@
 <li><p>Parallel low-memory descent on dense numeric data now sends proposed neighbors directly to the workers that update each row, reducing peak memory during graph construction.</p></li>
 <li><p>Accepted spellings of tree initialization and explicit margins now use the same graph and index construction paths, including the single Euclidean hub tree for abbreviated arguments. Parallel hub-tree construction can share subtrees across workers regardless of feature count.</p></li>
 </ul></div>
+</div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="0.3.0" id="rnndescent-030">rnndescent 0.3.0<a class="anchor" aria-label="anchor" href="#rnndescent-030"></a></h2><p class="text-muted">CRAN release: 2026-11-26</p>
 <div class="section level3">

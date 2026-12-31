@@ -2,21 +2,54 @@
 
 ## rnndescent (development version)
 
+### Upgrading
+
+- **Most saved indexes from 0.3.0 or earlier can be used as they are.**
+  For example, if you use Euclidean distance, you can keep your existing
+  index and graph.
+- **Check whether you need to rebuild.** Distance fixes can affect
+  Spearman with constant rows, correlation with constant or nearly
+  constant rows, Hellinger with very similar distributions, and cosine
+  with very small or large vectors. If these apply, rebuild from the
+  original data. Rerun
+  [`rnnd_build()`](https://jlmelville.github.io/rnndescent/dev/reference/rnnd_build.md)
+  for an index or the function you used to create your graph.
+  [`rnnd_prepare()`](https://jlmelville.github.io/rnndescent/dev/reference/rnnd_prepare.md)
+  alone keeps the old graph.
+- **If you reuse starting neighbors in
+  [`rnnd_knn()`](https://jlmelville.github.io/rnndescent/dev/reference/rnnd_knn.md)**,
+  pass `init = old_graph$idx` to recalculate their distances.
+- **If a model uses neighbor distances**, recheck its predictions or
+  embeddings after upgrading. Distances can change even when the
+  neighbor indices stay the same.
+- **If you supply a forest to
+  [`rnnd_query()`](https://jlmelville.github.io/rnndescent/dev/reference/rnnd_query.md)**,
+  use the same metric as the index. Previously, a different metric
+  silently changed the search. This now gives an error. Omit `init` to
+  use the index’s own forest.
+- **If a later step depends on the random seed**, call
+  [`set.seed()`](https://rdrr.io/r/base/Random.html) again before that
+  step. Building trees can change subsequent random draws.
+
+### Other changes
+
+- `rnnd_prepare(index, search_forest = forest)` lets you try a different
+  forest from
+  [`rpf_build()`](https://jlmelville.github.io/rnndescent/dev/reference/rpf_build.md)
+  without rebuilding the graph. You can also prepare an index built
+  without trees.
+
+- Random projection trees now give every pair of distinct observations
+  in a node the same chance of defining the split. Rebuilding a forest
+  or a tree-initialized graph can give different results with the same
+  seed. Saved forests retain their original splits.
+
 - [`rnnd_query()`](https://jlmelville.github.io/rnndescent/dev/reference/rnnd_query.md)
   and
   [`graph_knn_query()`](https://jlmelville.github.io/rnndescent/dev/reference/graph_knn_query.md)
   now accept `return_distances = FALSE` to return the neighbor index
   matrix alone. This skips allocating the final distance matrix and
   works with both ordinary and prepared indexes.
-
-- Random projection trees now give every pair of distinct observations
-  in a node the same chance of defining the split. Rebuilding a forest
-  or a tree-initialized neighbor graph can give different results with
-  the same seed. Saved forests and indexes remain usable without
-  rebuilding. Using trees to initialize NN-Descent can also change which
-  random numbers R draws next. If a later step needs reproducible draws,
-  call [`set.seed()`](https://rdrr.io/r/base/Random.html) again before
-  it.
 
 - With `epsilon = 0`,
   [`graph_knn_query()`](https://jlmelville.github.io/rnndescent/dev/reference/graph_knn_query.md)
@@ -88,21 +121,13 @@
   large weights. Small positive distances could previously be reported
   as zero.
 
-- If either issue affects a saved correlation or Hellinger index,
-  rebuild it with
-  [`rnnd_build()`](https://jlmelville.github.io/rnndescent/dev/reference/rnnd_build.md)
-  to update the graph and search trees.
-
 - Sparse searches with `metric = "spearmanr"` now retain neighbors for
   constant rows, including all-zero rows. The distance is zero when both
   rows are constant and one when only one is constant.
 
 - Dense Spearman searches now give a distance of exactly one between a
   constant row and a varying row, even with thousands of features. This
-  can change which tied neighbors are returned. If your dense or sparse
-  Spearman index contains constant rows, rebuild it with
-  [`rnnd_build()`](https://jlmelville.github.io/rnndescent/dev/reference/rnnd_build.md)
-  to update its graph and search trees.
+  can change which tied neighbors are returned.
 
 - [`nnd_knn()`](https://jlmelville.github.io/rnndescent/dev/reference/nnd_knn.md),
   [`rnnd_knn()`](https://jlmelville.github.io/rnndescent/dev/reference/rnnd_knn.md)

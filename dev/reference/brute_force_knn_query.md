@@ -217,9 +217,9 @@ iris_query_nn <- brute_force_knn_query(iris_query,
   reference = iris_ref,
   k = 4, metric = "euclidean", verbose = TRUE
 )
-#> 04:02:17 Using alt metric 'sqeuclidean' for 'euclidean'
-#> 04:02:17 Calculating brute force k-nearest neighbors from reference with k = 4
-#> 04:02:17 Finished
+#> 18:07:59 Using alt metric 'sqeuclidean' for 'euclidean'
+#> 18:07:59 Calculating brute force k-nearest neighbors from reference with k = 4
+#> 18:07:59 Finished
 
 # Manhattan (l1) distance
 iris_query_nn <- brute_force_knn_query(iris_query,

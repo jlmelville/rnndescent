@@ -151,10 +151,14 @@ and filling any empty slots takes place before this budget applies.</p></dd>
 index uses its stored search forest, or random neighbors if it has no
 forest. To choose the starting points, supply a matrix of reference
 indices, a graph list with <code>idx</code> and optional <code>dist</code>, or a compatible
-random projection forest. For a matrix or graph, supply one row per
+random projection forest. Build the forest with the same reference data
+in the same order and the same <code>metric</code> as the index. The forest's
+<code>use_alt_metric</code> setting applies to the search.
+For a matrix or graph, supply one row per
 query, nearest first. Only the first <code>k</code> columns are used, even when
 <code>dist</code> is supplied. See <code><a href="graph_knn_query.html">graph_knn_query()</a></code> for details.
-A prepared index uses its own forest and requires <code>init = NULL</code>.</p></dd>
+A prepared index requires <code>init = NULL</code>. Choose its forest when
+calling <code><a href="rnnd_prepare.html">rnnd_prepare()</a></code>.</p></dd>
 
 
 <dt id="arg-n-threads">n_threads<a class="anchor" aria-label="anchor" href="#arg-n-threads"></a></dt>
@@ -190,9 +194,10 @@ With <code>return_distances = FALSE</code>, the result is the integer matrix
     <p>To estimate recall, run <code><a href="brute_force_knn_query.html">brute_force_knn_query()</a></code> on a sample of your
 queries using the full reference data, the same metric and the same <code>k</code>.
 Compare the two results for those queries with <code><a href="neighbor_overlap.html">neighbor_overlap()</a></code>.
-Both searches use single precision internally. If several neighbors tie
-for the last place, the two searches can return different neighbors at
-the same distance.</p>
+Both searches convert numeric inputs to single precision. For dense
+correlation and Hellinger searches, brute force normalizes those inputs
+in double precision. If several neighbors tie for the last place, the
+two searches can return different neighbors at the same distance.</p>
     </div>
     <div class="section level2">
     <h2 id="references">References<a class="anchor" aria-label="anchor" href="#references"></a></h2>

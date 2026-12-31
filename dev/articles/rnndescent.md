@@ -213,11 +213,25 @@ batch1 <- rnnd_query(prepared, iris_odd[1:5, ], k = 5)
 batch2 <- rnnd_query(prepared, iris_odd[6:10, ], k = 5)
 ```
 
-Use the ordinary index if you supply starting neighbors through `init`
-or built the index without a search forest. Preparation supports
-explicit forests for dense numeric data, implicit forests for packed
-logical data, and either margin for sparse data. Both forms accept `k`,
-`epsilon` and `max_search_fraction` on each query.
+To try different search trees without rebuilding the graph, use
+[`rpf_build()`](https://jlmelville.github.io/rnndescent/dev/reference/rpf_build.md)
+with the same reference data in the same order and the same metric. This
+also works if you built the index without trees.
+
+``` r
+
+forest <- rpf_build(iris_even, n_trees = 2, leaf_size = 15)
+prepared2 <- rnnd_prepare(restored, search_forest = forest)
+neighbors2 <- rnnd_query(prepared2, iris_odd[1:5, ], k = 5)
+```
+
+For a single batch, you can pass `init = forest` to
+[`rnnd_query()`](https://jlmelville.github.io/rnndescent/dev/reference/rnnd_query.md)
+with the ordinary index. A prepared index uses the forest chosen at
+preparation. Preparation supports explicit forests for dense numeric
+data, implicit forests for packed logical data, and either margin for
+sparse data. Both forms accept `k`, `epsilon` and `max_search_fraction`
+on each query.
 
 Is it worth preparing the index? Try timing a typical set of batches
 with the ordinary index. Then time the same batches with a prepared

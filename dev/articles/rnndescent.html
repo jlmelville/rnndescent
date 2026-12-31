@@ -264,12 +264,21 @@ session, create a fresh handle from the saved list.</p>
 <span><span class="va">prepared</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/rnnd_prepare.html">rnnd_prepare</a></span><span class="op">(</span><span class="va">restored</span><span class="op">)</span></span>
 <span><span class="va">batch1</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/rnnd_query.html">rnnd_query</a></span><span class="op">(</span><span class="va">prepared</span>, <span class="va">iris_odd</span><span class="op">[</span><span class="fl">1</span><span class="op">:</span><span class="fl">5</span>, <span class="op">]</span>, k <span class="op">=</span> <span class="fl">5</span><span class="op">)</span></span>
 <span><span class="va">batch2</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/rnnd_query.html">rnnd_query</a></span><span class="op">(</span><span class="va">prepared</span>, <span class="va">iris_odd</span><span class="op">[</span><span class="fl">6</span><span class="op">:</span><span class="fl">10</span>, <span class="op">]</span>, k <span class="op">=</span> <span class="fl">5</span><span class="op">)</span></span></code></pre></div>
-<p>Use the ordinary index if you supply starting neighbors through
-<code>init</code> or built the index without a search forest.
-Preparation supports explicit forests for dense numeric data, implicit
-forests for packed logical data, and either margin for sparse data. Both
-forms accept <code>k</code>, <code>epsilon</code> and
-<code>max_search_fraction</code> on each query.</p>
+<p>To try different search trees without rebuilding the graph, use
+<code><a href="../reference/rpf_build.html">rpf_build()</a></code> with the same reference data in the same order
+and the same metric. This also works if you built the index without
+trees.</p>
+<div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">forest</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/rpf_build.html">rpf_build</a></span><span class="op">(</span><span class="va">iris_even</span>, n_trees <span class="op">=</span> <span class="fl">2</span>, leaf_size <span class="op">=</span> <span class="fl">15</span><span class="op">)</span></span>
+<span><span class="va">prepared2</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/rnnd_prepare.html">rnnd_prepare</a></span><span class="op">(</span><span class="va">restored</span>, search_forest <span class="op">=</span> <span class="va">forest</span><span class="op">)</span></span>
+<span><span class="va">neighbors2</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/rnnd_query.html">rnnd_query</a></span><span class="op">(</span><span class="va">prepared2</span>, <span class="va">iris_odd</span><span class="op">[</span><span class="fl">1</span><span class="op">:</span><span class="fl">5</span>, <span class="op">]</span>, k <span class="op">=</span> <span class="fl">5</span><span class="op">)</span></span></code></pre></div>
+<p>For a single batch, you can pass <code>init = forest</code> to
+<code><a href="../reference/rnnd_query.html">rnnd_query()</a></code> with the ordinary index. A prepared index uses
+the forest chosen at preparation. Preparation supports explicit forests
+for dense numeric data, implicit forests for packed logical data, and
+either margin for sparse data. Both forms accept <code>k</code>,
+<code>epsilon</code> and <code>max_search_fraction</code> on each
+query.</p>
 <p>Is it worth preparing the index? Try timing a typical set of batches
 with the ordinary index. Then time the same batches with a prepared
 index, including the time to call <code><a href="../reference/rnnd_prepare.html">rnnd_prepare()</a></code> once.</p>
@@ -281,7 +290,7 @@ index, including the time to call <code><a href="../reference/rnnd_prepare.html"
 each query, the overlap is the fraction of those neighbors found by
 <code><a href="../reference/rnnd_query.html">rnnd_query()</a></code>. Even if the mean is close to one, check
 whether any queries missed all <code>k</code> neighbors.</p>
-<div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb14"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">exact</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/brute_force_knn_query.html">brute_force_knn_query</a></span><span class="op">(</span></span>
 <span>  query <span class="op">=</span> <span class="va">iris_odd</span>,</span>
 <span>  reference <span class="op">=</span> <span class="va">iris_even</span>,</span>
@@ -310,7 +319,7 @@ time.</p>
 <p><code>rnndescent</code> is multi-threaded, but by default is
 single-threaded. Set <code>n_threads</code> to set the number of threads
 you want to use:</p>
-<div class="sourceCode" id="cb14"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb15"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">iris_index</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/rnnd_build.html">rnnd_build</a></span><span class="op">(</span>data <span class="op">=</span> <span class="va">iris_even</span>, k <span class="op">=</span> <span class="fl">5</span>, n_threads <span class="op">=</span> <span class="fl">2</span><span class="op">)</span></span></code></pre></div>
 </div>
 <div class="section level2">

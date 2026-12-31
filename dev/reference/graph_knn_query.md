@@ -177,8 +177,10 @@ graph_knn_query(
   [`rpf_build()`](https://jlmelville.github.io/rnndescent/dev/reference/rpf_build.md)
   or
   [`rpf_knn()`](https://jlmelville.github.io/rnndescent/dev/reference/rpf_knn.md)
-  with `ret_forest = TRUE`. To choose the starting points, supply a
-  matrix of reference indices or a list with an `idx` matrix and an
+  with `ret_forest = TRUE`. A forest supplies both `metric` and
+  `use_alt_metric` for the whole search. The corresponding arguments to
+  `graph_knn_query()` are ignored. To choose the starting points, supply
+  a matrix of reference indices or a list with an `idx` matrix and an
   optional `dist` matrix of the same size. Supply one row per query,
   nearest first. Keep each distance with its index and use the requested
   `metric`. Omit `dist` to calculate it. All indices are checked. The
@@ -287,11 +289,11 @@ iris_ref_graph <- nnd_knn(iris_ref, k = 4)
 iris_query_nn <- graph_knn_query(iris_query, iris_ref, iris_ref_graph,
   k = 4, metric = "euclidean", verbose = TRUE
 )
-#> 04:02:18 Using alt metric 'sqeuclidean' for 'euclidean'
-#> 04:02:18 Initializing from random neighbors
-#> 04:02:18 Generating random k-nearest neighbor graph from reference with k = 4
-#> 04:02:18 Searching nearest neighbor graph with epsilon = 0.1 and max_search_fraction = 1
-#> 04:02:18 Finished
+#> 18:08:00 Using alt metric 'sqeuclidean' for 'euclidean'
+#> 18:08:00 Initializing from random neighbors
+#> 18:08:00 Generating random k-nearest neighbor graph from reference with k = 4
+#> 18:08:00 Searching nearest neighbor graph with epsilon = 0.1 and max_search_fraction = 1
+#> 18:08:00 Finished
 
 # A more complete example, converting the initial knn into a search graph
 # and using a filtered random projection forest to initialize the search

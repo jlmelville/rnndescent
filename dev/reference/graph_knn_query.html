@@ -186,7 +186,9 @@ a dense numeric vector of 0s and 1s):</p><ul><li><p><code>"dice"</code></p></li>
 <dt id="arg-init">init<a class="anchor" aria-label="anchor" href="#arg-init"></a></dt>
 <dd><p>Starting neighbors for each query. Use <code>NULL</code> for random
 neighbors or supply a random projection forest from <code><a href="rpf_build.html">rpf_build()</a></code> or
-<code><a href="rpf_knn.html">rpf_knn()</a></code> with <code>ret_forest = TRUE</code>.
+<code><a href="rpf_knn.html">rpf_knn()</a></code> with <code>ret_forest = TRUE</code>. A forest supplies both <code>metric</code>
+and <code>use_alt_metric</code> for the whole search. The corresponding arguments
+to <code>graph_knn_query()</code> are ignored.
 To choose the starting points, supply a matrix of reference indices or
 a list with an <code>idx</code> matrix and an optional <code>dist</code> matrix of the same size.
 Supply one row per query, nearest first. Keep each distance with its
@@ -299,11 +301,11 @@ search in high-dimensional data.
 <span class="r-in"><span><span class="va">iris_query_nn</span> <span class="op">&lt;-</span> <span class="fu">graph_knn_query</span><span class="op">(</span><span class="va">iris_query</span>, <span class="va">iris_ref</span>, <span class="va">iris_ref_graph</span>,</span></span>
 <span class="r-in"><span>  k <span class="op">=</span> <span class="fl">4</span>, metric <span class="op">=</span> <span class="st">"euclidean"</span>, verbose <span class="op">=</span> <span class="cn">TRUE</span></span></span>
 <span class="r-in"><span><span class="op">)</span></span></span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> 04:02:18 Using alt metric 'sqeuclidean' for 'euclidean'</span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> 04:02:18 Initializing from random neighbors</span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> 04:02:18 Generating random k-nearest neighbor graph from reference with k = 4</span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> 04:02:18 Searching nearest neighbor graph with epsilon = 0.1 and max_search_fraction = 1</span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> 04:02:18 Finished</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> 18:08:00 Using alt metric 'sqeuclidean' for 'euclidean'</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> 18:08:00 Initializing from random neighbors</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> 18:08:00 Generating random k-nearest neighbor graph from reference with k = 4</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> 18:08:00 Searching nearest neighbor graph with epsilon = 0.1 and max_search_fraction = 1</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> 18:08:00 Finished</span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="co"># A more complete example, converting the initial knn into a search graph</span></span></span>
 <span class="r-in"><span><span class="co"># and using a filtered random projection forest to initialize the search</span></span></span>
