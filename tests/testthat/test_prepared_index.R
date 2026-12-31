@@ -46,6 +46,71 @@ test_that("prepared dense Euclidean queries preserve results and RNG state", {
   }
 })
 
+test_that("a separate search forest starts ordinary and prepared queries alike", {
+  set.seed(702L)
+  x <- matrix(rnorm(192), ncol = 4L)
+  query <- x[1:8, ]
+  for (alt in c(FALSE, TRUE)) {
+    index <- rnnd_build(x, k = 6L, leaf_size = 3L, use_alt_metric = alt)
+    index$graph <- NULL
+    saved <- serialize(index, NULL)
+    # A single full leaf finds the true neighbors even without graph search.
+    forest <- rpf_build(
+      x,
+      n_trees = 1L,
+      leaf_size = nrow(x),
+      use_alt_metric = !alt
+    )
+    prepared <- rnnd_prepare(index, search_forest = forest)
+    ordinary <- seeded_query(
+      index,
+      query,
+      init = forest,
+      max_search_fraction = 0
+    )
+    exact <- brute_force_knn_query(query, x, k = 6L, use_alt_metric = !alt)
+    expect_identical(ordinary$result$idx, exact$idx)
+    expect_equal(ordinary$result$dist, exact$dist)
+    expect_identical(
+      seeded_query(prepared, query, max_search_fraction = 0),
+      ordinary
+    )
+    expect_identical(
+      seeded_query(prepared, query, return_distances = FALSE),
+      seeded_query(index, query, init = forest, return_distances = FALSE)
+    )
+    expect_identical(index, unserialize(saved))
+  }
+})
+
+test_that("a supplied forest can prepare an index built without trees", {
+  set.seed(703L)
+  x <- matrix(runif(320) > 0.5, ncol = 8L)
+  for (data in list(x, Matrix::Matrix(1 * x, sparse = TRUE))) {
+    index <- rnnd_build(data, k = 6L, metric = "jaccard", init = "rand")
+    expect_null(index$search_forest)
+    forest <- rpf_build(data, metric = "jaccard", n_trees = 2L, leaf_size = 4L)
+    prepared <- rnnd_prepare(index, search_forest = forest)
+    query <- data[1:5, ]
+    expect_identical(
+      seeded_query(prepared, query, n_threads = 2L),
+      seeded_query(index, query, init = forest, n_threads = 2L)
+    )
+  }
+})
+
+test_that("index searches reject a forest with a different metric", {
+  x <- rbind(c(2, 0), c(1, 0.5), c(0, 1), c(-1, 0), c(0, -1), c(-2, -1))
+  query <- matrix(c(1, 0), nrow = 1L)
+  index <- rnnd_build(x, k = 4L)
+  other <- rpf_build(x, metric = "cosine", n_trees = 1L)
+  # The nearest point would change from row 2 to row 1.
+  expect_error(rnnd_query(index, query, k = 1, init = other), "same metric")
+  expect_error(rnnd_prepare(index, search_forest = other), "same metric")
+  short <- rpf_build(x[-1, ], n_trees = 1L)
+  expect_error(rnnd_prepare(index, search_forest = short), "6 reference")
+})
+
 test_that("prepared dense cosine queries preserve signed distances and search budgets", {
   set.seed(120L)
   reference <- matrix(rnorm(321L * 37L), nrow = 321L)

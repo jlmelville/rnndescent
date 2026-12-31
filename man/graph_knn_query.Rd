@@ -120,7 +120,9 @@ a dense numeric vector of 0s and 1s):
 
 \item{init}{Starting neighbors for each query. Use \code{NULL} for random
 neighbors or supply a random projection forest from \code{\link[=rpf_build]{rpf_build()}} or
-\code{\link[=rpf_knn]{rpf_knn()}} with \code{ret_forest = TRUE}.
+\code{\link[=rpf_knn]{rpf_knn()}} with \code{ret_forest = TRUE}. A forest supplies both \code{metric}
+and \code{use_alt_metric} for the whole search. The corresponding arguments
+to \code{graph_knn_query()} are ignored.
 To choose the starting points, supply a matrix of reference indices or
 a list with an \code{idx} matrix and an optional \code{dist} matrix of the same size.
 Supply one row per query, nearest first. Keep each distance with its

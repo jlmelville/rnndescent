@@ -4,11 +4,17 @@
 \alias{rnnd_prepare}
 \title{Prepare an index for repeated queries}
 \usage{
-rnnd_prepare(index)
+rnnd_prepare(index, search_forest = NULL)
 }
 \arguments{
-\item{index}{An index from \code{\link[=rnnd_build]{rnnd_build()}} with a
-compatible search forest.}
+\item{index}{An index from \code{\link[=rnnd_build]{rnnd_build()}}.}
+
+\item{search_forest}{If \code{NULL}, use the search forest stored in \code{index}.
+Supply a forest from \code{\link[=rpf_build]{rpf_build()}} to change the number of trees, leaf
+size or tree depth without rebuilding the graph, or to prepare an index
+built without trees. Use the same reference data in the same order and
+the same \code{metric} as the index. The forest's \code{use_alt_metric} setting
+applies to the search.}
 }
 \value{
 A prepared index handle for use in the current R session.
@@ -29,10 +35,10 @@ Unloading the package also releases the snapshot and invalidates the handle.
 To use the index in another session, save the original index and prepare it
 again after loading it.
 
-If you built a dense or sparse \code{"spearmanr"} index with rnndescent 0.3.0
-or earlier, check for observations with the same value for every feature.
-If there are any, rebuild the index from the original data with
-\code{\link[=rnnd_build]{rnnd_build()}}. Preparing the old index preserves its graph and search trees.
+If a distance correction affects a saved index, rebuild it from the
+original data with \code{\link[=rnnd_build]{rnnd_build()}}. See the upgrade notes in NEWS for
+Spearman, correlation, Hellinger and cosine distances.
+Supplying a new forest leaves the old search graph in place.
 
 Preparation applies any metric-specific reference preprocessing once.
 For dense \code{"spearmanr"}, the native snapshot stores reference ranks and
@@ -43,10 +49,17 @@ ordinary queries. Floating-point rounding can differ for dense numeric
 indexes and may affect the ordering of near ties.
 }
 \examples{
-index <- rnnd_build(iris[1:75, ], k = 5)
+reference <- iris[1:75, 1:4]
+query <- iris[76:80, 1:4]
+index <- rnnd_build(reference, k = 5)
 prepared <- rnnd_prepare(index)
-rnnd_query(prepared, iris[76:80, ], k = 5)
+rnnd_query(prepared, query, k = 5)
+
+# Try two search trees on the same graph.
+forest <- rpf_build(reference, n_trees = 2, leaf_size = 15)
+prepared2 <- rnnd_prepare(index, search_forest = forest)
+rnnd_query(prepared2, query, k = 5)
 }
 \seealso{
-\code{\link[=rnnd_query]{rnnd_query()}}, \code{\link[=rnnd_build]{rnnd_build()}}
+\code{\link[=rnnd_query]{rnnd_query()}}, \code{\link[=rnnd_build]{rnnd_build()}}, \code{\link[=rpf_build]{rpf_build()}}
 }

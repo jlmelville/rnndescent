@@ -63,10 +63,14 @@ and filling any empty slots takes place before this budget applies.}
 index uses its stored search forest, or random neighbors if it has no
 forest. To choose the starting points, supply a matrix of reference
 indices, a graph list with \code{idx} and optional \code{dist}, or a compatible
-random projection forest. For a matrix or graph, supply one row per
+random projection forest. Build the forest with the same reference data
+in the same order and the same \code{metric} as the index. The forest's
+\code{use_alt_metric} setting applies to the search.
+For a matrix or graph, supply one row per
 query, nearest first. Only the first \code{k} columns are used, even when
 \code{dist} is supplied. See \code{\link[=graph_knn_query]{graph_knn_query()}} for details.
-A prepared index uses its own forest and requires \code{init = NULL}.}
+A prepared index requires \code{init = NULL}. Choose its forest when
+calling \code{\link[=rnnd_prepare]{rnnd_prepare()}}.}
 
 \item{n_threads}{Number of threads to use.}
 
@@ -99,9 +103,10 @@ method of Harwood and Drummond (2016).
 To estimate recall, run \code{\link[=brute_force_knn_query]{brute_force_knn_query()}} on a sample of your
 queries using the full reference data, the same metric and the same \code{k}.
 Compare the two results for those queries with \code{\link[=neighbor_overlap]{neighbor_overlap()}}.
-Both searches use single precision internally. If several neighbors tie
-for the last place, the two searches can return different neighbors at
-the same distance.
+Both searches convert numeric inputs to single precision. For dense
+correlation and Hellinger searches, brute force normalizes those inputs
+in double precision. If several neighbors tie for the last place, the
+two searches can return different neighbors at the same distance.
 }
 \examples{
 iris_even <- iris[seq_len(nrow(iris)) \%\% 2 == 0, ]

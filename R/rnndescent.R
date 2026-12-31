@@ -304,8 +304,13 @@ rnnd_build <- function(
 #' Sparse indexes support the sparse metrics with either explicit or implicit
 #' search forests.
 #'
-#' @param index An index from [rnnd_build()] with a
-#'   compatible search forest.
+#' @param index An index from [rnnd_build()].
+#' @param search_forest If `NULL`, use the search forest stored in `index`.
+#'   Supply a forest from [rpf_build()] to change the number of trees, leaf
+#'   size or tree depth without rebuilding the graph, or to prepare an index
+#'   built without trees. Use the same reference data in the same order and
+#'   the same `metric` as the index. The forest's `use_alt_metric` setting
+#'   applies to the search.
 #' @return A prepared index handle for use in the current R session.
 #' @details
 #' The handle owns a snapshot of the reference, search graph and forest. Changes
@@ -315,10 +320,10 @@ rnnd_build <- function(
 #' To use the index in another session, save the original index and prepare it
 #' again after loading it.
 #'
-#' If you built a dense or sparse `"spearmanr"` index with rnndescent 0.3.0
-#' or earlier, check for observations with the same value for every feature.
-#' If there are any, rebuild the index from the original data with
-#' [rnnd_build()]. Preparing the old index preserves its graph and search trees.
+#' If a distance correction affects a saved index, rebuild it from the
+#' original data with [rnnd_build()]. See the upgrade notes in NEWS for
+#' Spearman, correlation, Hellinger and cosine distances.
+#' Supplying a new forest leaves the old search graph in place.
 #'
 #' Preparation applies any metric-specific reference preprocessing once.
 #' For dense `"spearmanr"`, the native snapshot stores reference ranks and
@@ -327,18 +332,25 @@ rnnd_build <- function(
 #' on subsequent calls. Graph traversal uses the same distance kernels as
 #' ordinary queries. Floating-point rounding can differ for dense numeric
 #' indexes and may affect the ordering of near ties.
-#' @seealso [rnnd_query()], [rnnd_build()]
+#' @seealso [rnnd_query()], [rnnd_build()], [rpf_build()]
 #' @examples
-#' index <- rnnd_build(iris[1:75, ], k = 5)
+#' reference <- iris[1:75, 1:4]
+#' query <- iris[76:80, 1:4]
+#' index <- rnnd_build(reference, k = 5)
 #' prepared <- rnnd_prepare(index)
-#' rnnd_query(prepared, iris[76:80, ], k = 5)
+#' rnnd_query(prepared, query, k = 5)
+#'
+#' # Try two search trees on the same graph.
+#' forest <- rpf_build(reference, n_trees = 2, leaf_size = 15)
+#' prepared2 <- rnnd_prepare(index, search_forest = forest)
+#' rnnd_query(prepared2, query, k = 5)
 #' @export
-rnnd_prepare <- function(index) {
+rnnd_prepare <- function(index, search_forest = NULL) {
   if (!is.list(index)) {
     stop("index must be an index from rnnd_build()")
   }
   reference <- index$data
-  forest <- index$search_forest
+  forest <- if (is.null(search_forest)) index$search_forest else search_forest
   sparse <- is_sparse(reference)
   logical_index <- is.matrix(reference) && is.logical(reference)
   if (sparse) {
@@ -374,14 +386,11 @@ rnnd_prepare <- function(index) {
   if (
     !is.list(forest) ||
       !isTRUE(is_rpforest(forest)) ||
-      !isTRUE(forest$margin %in% margins) ||
-      !is.character(forest$original_metric) ||
-      length(forest$original_metric) != 1L ||
-      is.na(forest$original_metric) ||
-      !identical(forest$original_metric, index$original_metric)
+      !isTRUE(forest$margin %in% margins)
   ) {
     stop("rnnd_prepare() requires a compatible ", forest_type, " search forest")
   }
+  check_index_forest_metric(index, forest)
   metric <- forest$original_metric
   actual_metric <- forest_scoring_metric(forest)
   use_alt_metric <- forest$use_alt_metric
@@ -558,10 +567,14 @@ query_prepared_index <- function(
 #'   index uses its stored search forest, or random neighbors if it has no
 #'   forest. To choose the starting points, supply a matrix of reference
 #'   indices, a graph list with `idx` and optional `dist`, or a compatible
-#'   random projection forest. For a matrix or graph, supply one row per
+#'   random projection forest. Build the forest with the same reference data
+#'   in the same order and the same `metric` as the index. The forest's
+#'   `use_alt_metric` setting applies to the search.
+#'   For a matrix or graph, supply one row per
 #'   query, nearest first. Only the first `k` columns are used, even when
 #'   `dist` is supplied. See [graph_knn_query()] for details.
-#'   A prepared index uses its own forest and requires `init = NULL`.
+#'   A prepared index requires `init = NULL`. Choose its forest when
+#'   calling [rnnd_prepare()].
 #' @param verbose If `TRUE`, log information to the console.
 #' @param obs Set to `"R"` (the default) for one query per row or `"C"` for
 #'   one query per column. A supplied neighbor matrix still has one row
@@ -571,9 +584,10 @@ query_prepared_index <- function(
 #' To estimate recall, run [brute_force_knn_query()] on a sample of your
 #' queries using the full reference data, the same metric and the same `k`.
 #' Compare the two results for those queries with [neighbor_overlap()].
-#' Both searches use single precision internally. If several neighbors tie
-#' for the last place, the two searches can return different neighbors at
-#' the same distance.
+#' Both searches convert numeric inputs to single precision. For dense
+#' correlation and Hellinger searches, brute force normalizes those inputs
+#' in double precision. If several neighbors tie for the last place, the
+#' two searches can return different neighbors at the same distance.
 #' @seealso [rnnd_prepare()] and the
 #'   [Fashion MNIST example](https://jlmelville.github.io/rnndescent/articles/fmnist-example.html#neighbor-search).
 #' @examples
@@ -642,6 +656,10 @@ rnnd_query <-
       ))
     }
     check_sparse(index$data, query)
+    has_forest <- is.list(init) && is_rpforest(init)
+    if (has_forest) {
+      check_index_forest_metric(index, init)
+    }
     reference <- index$data
     check_reference_during_copy <- can_validate_reference_on_copy(
       reference,
@@ -670,12 +688,24 @@ rnnd_query <-
         prepared_query = prepared_query
       )
     }
-    if (is.list(init) && is_rpforest(init)) {
+    if (has_forest) {
       return(rnn_with_prepared_query(search))
     }
     search()
   }
 
+
+check_index_forest_metric <- function(index, forest) {
+  metric <- forest$original_metric
+  if (
+    !is.character(metric) ||
+      length(metric) != 1L ||
+      is.na(metric) ||
+      !identical(metric, index$original_metric)
+  ) {
+    stop("The search forest and index must use the same metric")
+  }
+}
 
 # A native copy can validate the reference only if it is the first consumer.
 # Random initialization and indices without distances may score it earlier.
@@ -692,10 +722,7 @@ can_validate_reference_on_copy <- function(reference, metric, init) {
     return(FALSE)
   }
   if (is_rpforest(init)) {
-    if (
-      !identical(init$margin, "explicit") ||
-        !identical(init$original_metric, metric)
-    ) {
+    if (!identical(init$margin, "explicit")) {
       return(FALSE)
     }
     if (identical(metric, "cosine")) {
@@ -1841,7 +1868,9 @@ random_knn_query <-
 #'   the metric is fetched from there and this setting is ignored.
 #' @param init Starting neighbors for each query. Use `NULL` for random
 #'   neighbors or supply a random projection forest from [rpf_build()] or
-#'   [rpf_knn()] with `ret_forest = TRUE`.
+#'   [rpf_knn()] with `ret_forest = TRUE`. A forest supplies both `metric`
+#'   and `use_alt_metric` for the whole search. The corresponding arguments
+#'   to `graph_knn_query()` are ignored.
 #'   To choose the starting points, supply a matrix of reference indices or
 #'   a list with an `idx` matrix and an optional `dist` matrix of the same size.
 #'   Supply one row per query, nearest first. Keep each distance with its

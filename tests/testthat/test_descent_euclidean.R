@@ -1125,5 +1125,5 @@ test_that("full workflow", {
     epsilon = 1.1,
     metric = "cosine"
   )
-  expect_equal(iris_query_nn$dist, iris_qbf$dist)
+  expect_equal(iris_query_nnc$dist, iris_qbf$dist)
 })
