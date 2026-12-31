@@ -16,7 +16,8 @@ graph_knn_query(
   use_alt_metric = TRUE,
   n_threads = 0,
   verbose = FALSE,
-  obs = "R"
+  obs = "R",
+  return_distances = TRUE
 )
 }
 \arguments{
@@ -164,14 +165,17 @@ the metric is fetched from there and this setting is ignored.}
 \code{"C"} for observations in columns. Use the same orientation for
 \code{query} and \code{reference}. A supplied neighbor matrix still has one
 row per query.}
+
+\item{return_distances}{If \code{FALSE}, return only the neighbor indices.
+The search still uses distances to rank neighbors but skips creating
+the final distance matrix.}
 }
 \value{
-the approximate nearest neighbor graph as a list containing:
-\itemize{
-\item \code{idx} a \code{n} by \code{k} matrix containing the nearest neighbor indices
-specifying the row of the neighbor in \code{reference}.
-\item \code{dist} a \code{n} by \code{k} matrix containing the nearest neighbor distances.
-}
+By default, a list of two matrices with one row per query and
+\code{k} columns. \code{idx} contains the 1-based indices of the nearest reference
+observations and \code{dist} contains their distances in the requested metric.
+With \code{return_distances = FALSE}, the result is the integer matrix
+\code{idx} alone.
 }
 \description{
 Run queries against a search graph, to return nearest neighbors taken from

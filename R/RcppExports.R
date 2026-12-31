@@ -197,32 +197,32 @@ rnn_score_forest <- function(idx, search_forest, n_trees, n_threads, verbose = F
     .Call(`_rnndescent_rnn_score_forest`, idx, search_forest, n_trees, n_threads, verbose)
 }
 
-rnn_query_prepared <- function(handle, query, k, epsilon, max_search_fraction, n_threads, verbose, convert_seed_distances) {
-    .Call(`_rnndescent_rnn_query_prepared`, handle, query, k, epsilon, max_search_fraction, n_threads, verbose, convert_seed_distances)
+rnn_query_prepared <- function(handle, query, k, epsilon, max_search_fraction, n_threads, verbose, convert_seed_distances, return_distances) {
+    .Call(`_rnndescent_rnn_query_prepared`, handle, query, k, epsilon, max_search_fraction, n_threads, verbose, convert_seed_distances, return_distances)
 }
 
-rnn_query_prepared_sparse <- function(handle, query_ind, query_ptr, query_data, ndim, k, epsilon, max_search_fraction, n_threads, verbose, convert_seed_distances) {
-    .Call(`_rnndescent_rnn_query_prepared_sparse`, handle, query_ind, query_ptr, query_data, ndim, k, epsilon, max_search_fraction, n_threads, verbose, convert_seed_distances)
+rnn_query_prepared_sparse <- function(handle, query_ind, query_ptr, query_data, ndim, k, epsilon, max_search_fraction, n_threads, verbose, convert_seed_distances, return_distances) {
+    .Call(`_rnndescent_rnn_query_prepared_sparse`, handle, query_ind, query_ptr, query_data, ndim, k, epsilon, max_search_fraction, n_threads, verbose, convert_seed_distances, return_distances)
 }
 
-rnn_query_prepared_logical <- function(handle, query, k, epsilon, max_search_fraction, n_threads, verbose, convert_seed_distances) {
-    .Call(`_rnndescent_rnn_query_prepared_logical`, handle, query, k, epsilon, max_search_fraction, n_threads, verbose, convert_seed_distances)
+rnn_query_prepared_logical <- function(handle, query, k, epsilon, max_search_fraction, n_threads, verbose, convert_seed_distances, return_distances) {
+    .Call(`_rnndescent_rnn_query_prepared_logical`, handle, query, k, epsilon, max_search_fraction, n_threads, verbose, convert_seed_distances, return_distances)
 }
 
 rnn_with_prepared_query <- function(search) {
     .Call(`_rnndescent_rnn_with_prepared_query`, search)
 }
 
-rnn_query <- function(reference, reference_graph_list, query, nn_idx, nn_dist, metric, epsilon, max_search_fraction, n_threads, verbose, check_reference_during_copy = FALSE, prepared_query = NULL) {
-    .Call(`_rnndescent_rnn_query`, reference, reference_graph_list, query, nn_idx, nn_dist, metric, epsilon, max_search_fraction, n_threads, verbose, check_reference_during_copy, prepared_query)
+rnn_query <- function(reference, reference_graph_list, query, nn_idx, nn_dist, metric, epsilon, max_search_fraction, n_threads, verbose, return_distances, check_reference_during_copy = FALSE, prepared_query = NULL) {
+    .Call(`_rnndescent_rnn_query`, reference, reference_graph_list, query, nn_idx, nn_dist, metric, epsilon, max_search_fraction, n_threads, verbose, return_distances, check_reference_during_copy, prepared_query)
 }
 
-rnn_logical_query <- function(reference, reference_graph_list, query, nn_idx, nn_dist, metric, epsilon, max_search_fraction, n_threads, verbose, prepared_query = NULL) {
-    .Call(`_rnndescent_rnn_logical_query`, reference, reference_graph_list, query, nn_idx, nn_dist, metric, epsilon, max_search_fraction, n_threads, verbose, prepared_query)
+rnn_logical_query <- function(reference, reference_graph_list, query, nn_idx, nn_dist, metric, epsilon, max_search_fraction, n_threads, verbose, return_distances, prepared_query = NULL) {
+    .Call(`_rnndescent_rnn_logical_query`, reference, reference_graph_list, query, nn_idx, nn_dist, metric, epsilon, max_search_fraction, n_threads, verbose, return_distances, prepared_query)
 }
 
-rnn_sparse_query <- function(ref_ind, ref_ptr, ref_data, query_ind, query_ptr, query_data, ndim, reference_graph_list, nn_idx, nn_dist, metric, epsilon, max_search_fraction, n_threads, verbose, prepared_query = NULL) {
-    .Call(`_rnndescent_rnn_sparse_query`, ref_ind, ref_ptr, ref_data, query_ind, query_ptr, query_data, ndim, reference_graph_list, nn_idx, nn_dist, metric, epsilon, max_search_fraction, n_threads, verbose, prepared_query)
+rnn_sparse_query <- function(ref_ind, ref_ptr, ref_data, query_ind, query_ptr, query_data, ndim, reference_graph_list, nn_idx, nn_dist, metric, epsilon, max_search_fraction, n_threads, verbose, return_distances, prepared_query = NULL) {
+    .Call(`_rnndescent_rnn_sparse_query`, ref_ind, ref_ptr, ref_data, query_ind, query_ptr, query_data, ndim, reference_graph_list, nn_idx, nn_dist, metric, epsilon, max_search_fraction, n_threads, verbose, return_distances, prepared_query)
 }
 
 is_binary_metric <- function(metric) {

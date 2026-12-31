@@ -72,9 +72,16 @@ check_unit_interval <- function(x, name) {
   }
 }
 
-check_query_search_controls <- function(epsilon, max_search_fraction) {
+check_query_search_controls <- function(
+  epsilon,
+  max_search_fraction,
+  return_distances
+) {
   check_nonnegative_number(epsilon, "epsilon")
   check_unit_interval(max_search_fraction, "max_search_fraction")
+  if (!isTRUE(return_distances) && !isFALSE(return_distances)) {
+    stop("return_distances must be TRUE or FALSE")
+  }
 }
 
 check_delta <- function(delta) {

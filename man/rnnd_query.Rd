@@ -13,7 +13,8 @@ rnnd_query(
   init = NULL,
   n_threads = 0,
   verbose = FALSE,
-  obs = "R"
+  obs = "R",
+  return_distances = TRUE
 )
 }
 \arguments{
@@ -74,13 +75,17 @@ A prepared index uses its own forest and requires \code{init = NULL}.}
 \item{obs}{Set to \code{"R"} (the default) for one query per row or \code{"C"} for
 one query per column. A supplied neighbor matrix still has one row
 per query.}
+
+\item{return_distances}{If \code{FALSE}, return only the neighbor indices.
+The search still uses distances to rank neighbors but skips creating
+the final distance matrix.}
 }
 \value{
-A neighbor graph with two matrices and one row per query.
-\itemize{
-\item \code{idx} contains the 1-based indices of the neighbors in the reference data.
-\item \code{dist} contains their distances in the requested metric.
-}
+By default, a list of two matrices with one row per query and
+\code{k} columns. \code{idx} contains the 1-based indices of the nearest reference
+observations and \code{dist} contains their distances in the requested metric.
+With \code{return_distances = FALSE}, the result is the integer matrix
+\code{idx} alone.
 }
 \description{
 Takes a nearest neighbor index produced by \code{\link[=rnnd_build]{rnnd_build()}} and uses it to
@@ -106,6 +111,9 @@ iris_even_index <- rnnd_build(iris_even, k = 4)
 iris_odd_nbrs <- rnnd_query(index = iris_even_index, query = iris_odd, k = 4)
 exact <- brute_force_knn_query(iris_odd, iris_even, k = 4)
 neighbor_overlap(iris_odd_nbrs, exact)
+
+# Get just the reference indices for each query.
+ids <- rnnd_query(iris_even_index, iris_odd, k = 4, return_distances = FALSE)
 
 }
 \references{

@@ -56,6 +56,16 @@ using Rcpp::List;
 using Rcpp::LogicalMatrix;
 using Rcpp::NumericMatrix;
 using Rcpp::NumericVector;
+using Rcpp::RObject;
+
+struct QueryOptions {
+  double epsilon;
+  double max_search_fraction;
+  std::size_t n_threads;
+  bool verbose;
+  bool return_distances;
+  RandomFill fill = RandomFill::permutation;
+};
 
 std::string fmt_double(double d, int precision = 2) {
   std::ostringstream oss;
@@ -65,14 +75,15 @@ std::string fmt_double(double d, int precision = 2) {
 
 template <typename Out, typename Idx, typename CalculateFour = std::nullptr_t,
           typename PrepareTraversal = std::nullptr_t>
-List nn_query_impl(const tdoann::BaseDistance<Out, Idx> &distance,
-                   const tdoann::SparseAdjacency<Idx> &search_graph,
-                   const IntegerMatrix &nn_idx, const NumericMatrix &nn_dist,
-                   double epsilon, double max_search_fraction,
-                   std::size_t n_threads, bool verbose,
-                   const CalculateFour &calculate_four = nullptr,
-                   const PrepareTraversal &prepare_traversal = nullptr,
-                   RandomFill fill = RandomFill::permutation) {
+RObject nn_query_impl(const tdoann::BaseDistance<Out, Idx> &distance,
+                      const tdoann::SparseAdjacency<Idx> &search_graph,
+                      const IntegerMatrix &nn_idx, const NumericMatrix &nn_dist,
+                      const QueryOptions &options,
+                      const CalculateFour &calculate_four = nullptr,
+                      const PrepareTraversal &prepare_traversal = nullptr) {
+  const auto n_threads = options.n_threads;
+  const auto verbose = options.verbose;
+  const auto max_search_fraction = options.max_search_fraction;
   auto nn_heap = r_to_query_heap<tdoann::NNHeap<Out, Idx>>(nn_idx, nn_dist);
 
   auto max_distance_calculations =
@@ -84,7 +95,7 @@ List nn_query_impl(const tdoann::BaseDistance<Out, Idx> &distance,
   }
   // replace missing data with randomly chosen neighbors so all points have
   // k initial guesses
-  fill_random(nn_heap, distance, n_threads, verbose, fill);
+  fill_random(nn_heap, distance, n_threads, verbose, options.fill);
   if constexpr (!std::is_same_v<PrepareTraversal, std::nullptr_t>) {
     prepare_traversal();
   }
@@ -93,7 +104,7 @@ List nn_query_impl(const tdoann::BaseDistance<Out, Idx> &distance,
 
   RParallelExecutor executor;
   RPProgress progress(verbose);
-  tdoann::nn_query(search_graph, nn_heap, distance, epsilon,
+  tdoann::nn_query(search_graph, nn_heap, distance, options.epsilon,
                    max_distance_calculations, distance_counts, n_threads,
                    progress, executor, calculate_four);
 
@@ -131,31 +142,31 @@ List nn_query_impl(const tdoann::BaseDistance<Out, Idx> &distance,
                 << "%) of reference data\n";
   }
 
-  return heap_to_r(nn_heap, n_threads, progress, executor);
+  tdoann::sort_heap(nn_heap, n_threads, progress, executor);
+  if (!options.return_distances) {
+    return heap_indices_to_r(nn_heap);
+  }
+  return sorted_heap_to_r(nn_heap);
 }
 
 template <typename Out, typename Idx, typename CalculateFour = std::nullptr_t,
           typename PrepareTraversal = std::nullptr_t>
-List nn_query_impl(const tdoann::BaseDistance<Out, Idx> &distance,
-                   const List &graph, const IntegerMatrix &nn_idx,
-                   const NumericMatrix &nn_dist, double epsilon,
-                   double max_search_fraction, std::size_t n_threads,
-                   bool verbose, const CalculateFour &calculate_four = nullptr,
-                   const PrepareTraversal &prepare_traversal = nullptr,
-                   RandomFill fill = RandomFill::permutation) {
+RObject nn_query_impl(const tdoann::BaseDistance<Out, Idx> &distance,
+                      const List &graph, const IntegerMatrix &nn_idx,
+                      const NumericMatrix &nn_dist, const QueryOptions &options,
+                      const CalculateFour &calculate_four = nullptr,
+                      const PrepareTraversal &prepare_traversal = nullptr) {
   return nn_query_impl(distance, r_to_sparse_graph<Out, Idx>(graph), nn_idx,
-                       nn_dist, epsilon, max_search_fraction, n_threads,
-                       verbose, calculate_four, prepare_traversal, fill);
+                       nn_dist, options, calculate_four, prepare_traversal);
 }
 
 template <rnndescent::DenseBatchMetric Metric, typename Graph>
-List dense_query_four_impl(
+RObject dense_query_four_impl(
     const tdoann::VectorDistance<RNN_DEFAULT_IN, RNN_DEFAULT_DIST,
                                  RNN_DEFAULT_IDX> &distance,
     const Graph &graph, const IntegerMatrix &nn_idx,
-    const NumericMatrix &nn_dist, std::size_t dimension, double epsilon,
-    double max_search_fraction, std::size_t n_threads, bool verbose,
-    RandomFill fill) {
+    const NumericMatrix &nn_dist, std::size_t dimension,
+    const QueryOptions &options) {
   using Kernel =
       rnndescent::DenseDistanceFour<RNN_DEFAULT_DIST, RNN_DEFAULT_IDX>;
   const auto *data = &*distance.get_x(0);
@@ -164,9 +175,8 @@ List dense_query_four_impl(
     return Kernel::run_from<Metric>(&*distance.get_y(row), data, dimension,
                                     targets);
   };
-  return nn_query_impl(distance, graph, nn_idx, nn_dist, epsilon,
-                       max_search_fraction, n_threads, verbose, calculate_four,
-                       nullptr, fill);
+  return nn_query_impl(distance, graph, nn_idx, nn_dist, options,
+                       calculate_four);
 }
 
 namespace {
@@ -461,37 +471,29 @@ auto shared_query_kernel(const std::string &metric) -> EvaluateFour {
 } // namespace
 
 template <typename Graph>
-List dense_query_impl(
-    const tdoann::VectorDistance<RNN_DEFAULT_IN, RNN_DEFAULT_DIST,
-                                 RNN_DEFAULT_IDX> &distance,
-    const Graph &graph, const IntegerMatrix &nn_idx,
-    const NumericMatrix &nn_dist, const std::string &metric,
-    std::size_t dimension, double epsilon, double max_search_fraction,
-    std::size_t n_threads, bool verbose,
-    RandomFill fill = RandomFill::permutation) {
+RObject
+dense_query_impl(const tdoann::VectorDistance<RNN_DEFAULT_IN, RNN_DEFAULT_DIST,
+                                              RNN_DEFAULT_IDX> &distance,
+                 const Graph &graph, const IntegerMatrix &nn_idx,
+                 const NumericMatrix &nn_dist, const std::string &metric,
+                 std::size_t dimension, const QueryOptions &options) {
   if (metric == "correlation") {
     const CorrelationQuery centered(distance, dimension);
-    return nn_query_impl(centered, graph, nn_idx, nn_dist, epsilon,
-                         max_search_fraction, n_threads, verbose, centered,
-                         nullptr, fill);
+    return nn_query_impl(centered, graph, nn_idx, nn_dist, options, centered);
   }
   if (metric == "sqeuclidean" && distance.get_nx() >= 4) {
     return dense_query_four_impl<
         rnndescent::DenseBatchMetric::squared_euclidean>(
-        distance, graph, nn_idx, nn_dist, dimension, epsilon,
-        max_search_fraction, n_threads, verbose, fill);
+        distance, graph, nn_idx, nn_dist, dimension, options);
   }
   if (const auto evaluate = shared_query_kernel(metric);
       evaluate && distance.get_nx() >= 4) {
     const SharedQueryFour calculate_four{distance, &*distance.get_x(0),
                                          dimension, evaluate};
-    return nn_query_impl(distance, graph, nn_idx, nn_dist, epsilon,
-                         max_search_fraction, n_threads, verbose,
-                         calculate_four, nullptr, fill);
+    return nn_query_impl(distance, graph, nn_idx, nn_dist, options,
+                         calculate_four);
   }
-  return nn_query_impl(distance, graph, nn_idx, nn_dist, epsilon,
-                       max_search_fraction, n_threads, verbose, nullptr,
-                       nullptr, fill);
+  return nn_query_impl(distance, graph, nn_idx, nn_dist, options);
 }
 
 namespace {
@@ -555,10 +557,10 @@ auto prepared_query_seeds(const Forest &forest, const Distance &distance,
 } // namespace
 
 // [[Rcpp::export(rng = false)]]
-List rnn_query_prepared(SEXP handle, const NumericMatrix &query, uint32_t k,
-                        double epsilon, double max_search_fraction,
-                        std::size_t n_threads, bool verbose,
-                        SEXP convert_seed_distances) {
+RObject rnn_query_prepared(SEXP handle, const NumericMatrix &query, uint32_t k,
+                           double epsilon, double max_search_fraction,
+                           std::size_t n_threads, bool verbose,
+                           SEXP convert_seed_distances, bool return_distances) {
   const auto &index =
       rnndescent::prepared_index<rnndescent::PreparedDenseIndex>(
           handle, rnndescent::prepared_index_tag());
@@ -568,19 +570,17 @@ List rnn_query_prepared(SEXP handle, const NumericMatrix &query, uint32_t k,
   const auto [indices, distances] = prepared_query_seeds(
       index.forest, distance, k, n_threads, verbose, convert_seed_distances);
   return dense_query_impl(distance, index.graph, indices, distances,
-                          index.metric, index.ndim, epsilon,
-                          max_search_fraction, n_threads, verbose,
-                          RandomFill::shuffle_prefix);
+                          index.metric, index.ndim,
+                          {epsilon, max_search_fraction, n_threads, verbose,
+                           return_distances, RandomFill::shuffle_prefix});
 }
 
 // [[Rcpp::export(rng = false)]]
-List rnn_query_prepared_sparse(SEXP handle, const IntegerVector &query_ind,
-                               const IntegerVector &query_ptr,
-                               const NumericVector &query_data, int ndim,
-                               uint32_t k, double epsilon,
-                               double max_search_fraction,
-                               std::size_t n_threads, bool verbose,
-                               SEXP convert_seed_distances) {
+RObject rnn_query_prepared_sparse(
+    SEXP handle, const IntegerVector &query_ind, const IntegerVector &query_ptr,
+    const NumericVector &query_data, int ndim, uint32_t k, double epsilon,
+    double max_search_fraction, std::size_t n_threads, bool verbose,
+    SEXP convert_seed_distances, bool return_distances) {
   using Index = rnndescent::PreparedSparseIndex;
   const auto &index = rnndescent::prepared_index<Index>(
       handle, rnndescent::prepared_sparse_index_tag());
@@ -594,9 +594,10 @@ List rnn_query_prepared_sparse(SEXP handle, const IntegerVector &query_ind,
       index.forest, distance, k, n_threads, verbose, convert_seed_distances);
   // Switch the query-local kernel after seeding and random fill.
   const auto prepare_traversal = [&] { distance.prepare_traversal(); };
-  return nn_query_impl(distance, index.graph, indices, distances, epsilon,
-                       max_search_fraction, n_threads, verbose, nullptr,
-                       prepare_traversal);
+  return nn_query_impl(
+      distance, index.graph, indices, distances,
+      {epsilon, max_search_fraction, n_threads, verbose, return_distances},
+      nullptr, prepare_traversal);
 }
 
 namespace {
@@ -612,11 +613,12 @@ auto binary_query_fill(BinaryScore score) -> RandomFill {
 } // namespace
 
 // [[Rcpp::export(rng = false)]]
-List rnn_query_prepared_logical(SEXP handle, const LogicalMatrix &query,
-                                uint32_t k, double epsilon,
-                                double max_search_fraction,
-                                std::size_t n_threads, bool verbose,
-                                SEXP convert_seed_distances) {
+RObject rnn_query_prepared_logical(SEXP handle, const LogicalMatrix &query,
+                                   uint32_t k, double epsilon,
+                                   double max_search_fraction,
+                                   std::size_t n_threads, bool verbose,
+                                   SEXP convert_seed_distances,
+                                   bool return_distances) {
   using Index = rnndescent::PreparedLogicalIndex;
   const auto &index = rnndescent::prepared_index<Index>(
       handle, rnndescent::prepared_logical_index_tag());
@@ -625,9 +627,9 @@ List rnn_query_prepared_logical(SEXP handle, const LogicalMatrix &query,
   rnndescent::PreparedLogicalQuery distance(index, query);
   const auto [indices, distances] = prepared_query_seeds(
       index.forest, distance, k, n_threads, verbose, convert_seed_distances);
-  return nn_query_impl(distance, index.graph, indices, distances, epsilon,
-                       max_search_fraction, n_threads, verbose, nullptr,
-                       nullptr, binary_query_fill(index.calculate));
+  return nn_query_impl(distance, index.graph, indices, distances,
+                       {epsilon, max_search_fraction, n_threads, verbose,
+                        return_distances, binary_query_fill(index.calculate)});
 }
 
 // The nested native search calls manage RNG state themselves.
@@ -645,13 +647,14 @@ SEXP rnn_with_prepared_query(Rcpp::Function search) {
 }
 
 // [[Rcpp::export]]
-List rnn_query(const NumericMatrix &reference, const List &reference_graph_list,
-               const NumericMatrix &query, const IntegerMatrix &nn_idx,
-               const NumericMatrix &nn_dist, const std::string &metric,
-               double epsilon, double max_search_fraction,
-               std::size_t n_threads, bool verbose,
-               bool check_reference_during_copy = false,
-               SEXP prepared_query = R_NilValue) {
+RObject rnn_query(const NumericMatrix &reference,
+                  const List &reference_graph_list, const NumericMatrix &query,
+                  const IntegerMatrix &nn_idx, const NumericMatrix &nn_dist,
+                  const std::string &metric, double epsilon,
+                  double max_search_fraction, std::size_t n_threads,
+                  bool verbose, bool return_distances,
+                  bool check_reference_during_copy = false,
+                  SEXP prepared_query = R_NilValue) {
   auto distance_ptr = take_prepared_query(prepared_query);
   if (!distance_ptr) {
     distance_ptr = create_query_vector_distance(reference, query, metric,
@@ -659,49 +662,51 @@ List rnn_query(const NumericMatrix &reference, const List &reference_graph_list,
   }
   using Distance =
       tdoann::VectorDistance<RNN_DEFAULT_IN, RNN_DEFAULT_DIST, RNN_DEFAULT_IDX>;
-  return dense_query_impl(dynamic_cast<const Distance &>(*distance_ptr),
-                          reference_graph_list, nn_idx, nn_dist, metric,
-                          reference.nrow(), epsilon, max_search_fraction,
-                          n_threads, verbose);
+  return dense_query_impl(
+      dynamic_cast<const Distance &>(*distance_ptr), reference_graph_list,
+      nn_idx, nn_dist, metric, reference.nrow(),
+      {epsilon, max_search_fraction, n_threads, verbose, return_distances});
 }
 
 // [[Rcpp::export]]
-List rnn_logical_query(const LogicalMatrix &reference,
-                       const List &reference_graph_list,
-                       const LogicalMatrix &query, const IntegerMatrix &nn_idx,
-                       const NumericMatrix &nn_dist, const std::string &metric,
-                       double epsilon, double max_search_fraction,
-                       std::size_t n_threads, bool verbose,
-                       SEXP prepared_query = R_NilValue) {
+RObject rnn_logical_query(
+    const LogicalMatrix &reference, const List &reference_graph_list,
+    const LogicalMatrix &query, const IntegerMatrix &nn_idx,
+    const NumericMatrix &nn_dist, const std::string &metric, double epsilon,
+    double max_search_fraction, std::size_t n_threads, bool verbose,
+    bool return_distances, SEXP prepared_query = R_NilValue) {
   auto distance_ptr = take_prepared_query(prepared_query);
   if (!distance_ptr) {
     distance_ptr = create_query_distance(reference, query, metric);
   }
   return nn_query_impl(
-      *distance_ptr, reference_graph_list, nn_idx, nn_dist, epsilon,
-      max_search_fraction, n_threads, verbose, nullptr, nullptr,
-      binary_query_fill(
-          find_packed_distance_func<RNN_DEFAULT_DIST, RNN_DEFAULT_IDX>(
-              metric)));
+      *distance_ptr, reference_graph_list, nn_idx, nn_dist,
+      {epsilon, max_search_fraction, n_threads, verbose, return_distances,
+       binary_query_fill(
+           find_packed_distance_func<RNN_DEFAULT_DIST, RNN_DEFAULT_IDX>(
+               metric))});
 }
 
 // [[Rcpp::export]]
-List rnn_sparse_query(
-    const IntegerVector &ref_ind, const IntegerVector &ref_ptr,
-    const NumericVector &ref_data, const IntegerVector &query_ind,
-    const IntegerVector &query_ptr, const NumericVector &query_data,
-    std::size_t ndim, const List &reference_graph_list,
-    const IntegerMatrix &nn_idx, const NumericMatrix &nn_dist,
-    const std::string &metric, double epsilon, double max_search_fraction,
-    std::size_t n_threads, bool verbose, SEXP prepared_query = R_NilValue) {
+RObject
+rnn_sparse_query(const IntegerVector &ref_ind, const IntegerVector &ref_ptr,
+                 const NumericVector &ref_data, const IntegerVector &query_ind,
+                 const IntegerVector &query_ptr,
+                 const NumericVector &query_data, std::size_t ndim,
+                 const List &reference_graph_list, const IntegerMatrix &nn_idx,
+                 const NumericMatrix &nn_dist, const std::string &metric,
+                 double epsilon, double max_search_fraction,
+                 std::size_t n_threads, bool verbose, bool return_distances,
+                 SEXP prepared_query = R_NilValue) {
   auto distance_ptr = take_prepared_query(prepared_query);
   if (!distance_ptr) {
     distance_ptr =
         create_sparse_query_distance(ref_ind, ref_ptr, ref_data, query_ind,
                                      query_ptr, query_data, ndim, metric);
   }
-  return nn_query_impl(*distance_ptr, reference_graph_list, nn_idx, nn_dist,
-                       epsilon, max_search_fraction, n_threads, verbose);
+  return nn_query_impl(
+      *distance_ptr, reference_graph_list, nn_idx, nn_dist,
+      {epsilon, max_search_fraction, n_threads, verbose, return_distances});
 }
 
 // NOLINTEND(cppcoreguidelines-avoid-magic-numbers,modernize-use-trailing-return-type,readability-magic-numbers)

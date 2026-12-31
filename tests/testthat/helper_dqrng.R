@@ -16,5 +16,6 @@ seeded_query <- function(index, query, ...) {
   set.seed(291L)
   dqrng::dqset.seed(291L)
   result <- rnnd_query(index, query, k = 6L, ...)
-  list(result = result, rng = .Random.seed, dq = dq_checkpoint())
+  # pkgload can source helpers outside the global environment's search path.
+  list(result = result, rng = globalenv()$.Random.seed, dq = dq_checkpoint())
 }

@@ -1,5 +1,9 @@
 # rnndescent (development version)
 
+* `rnnd_query()` and `graph_knn_query()` now accept `return_distances = FALSE`
+  to return the neighbor index matrix alone. This skips allocating the final
+  distance matrix and works with both ordinary and prepared indexes.
+
 * Random projection trees now give every pair of distinct observations in
   a node the same chance of defining the split. Rebuilding a forest or a
   tree-initialized neighbor graph can give different results with the same

@@ -448,7 +448,8 @@ query_prepared_index <- function(
   epsilon,
   max_search_fraction,
   n_threads,
-  verbose
+  verbose,
+  return_distances
 ) {
   sparse <- inherits(index, "rnndescent_prepared_sparse_index")
   logical_index <- inherits(index, "rnndescent_prepared_logical_index")
@@ -489,7 +490,8 @@ query_prepared_index <- function(
       max_search_fraction,
       n_threads,
       verbose,
-      convert_seed_distances
+      convert_seed_distances,
+      return_distances
     )
   } else if (logical_index) {
     rnn_query_prepared_logical(
@@ -500,7 +502,8 @@ query_prepared_index <- function(
       max_search_fraction,
       n_threads,
       verbose,
-      convert_seed_distances
+      convert_seed_distances,
+      return_distances
     )
   } else {
     rnn_query_prepared(
@@ -511,10 +514,11 @@ query_prepared_index <- function(
       max_search_fraction,
       n_threads,
       verbose,
-      convert_seed_distances
+      convert_seed_distances,
+      return_distances
     )
   }
-  if (!is.null(metric)) {
+  if (return_distances && !is.null(metric)) {
     result$dist <- apply_alt_metric_correction(metric, result$dist)
   }
   result
@@ -562,9 +566,7 @@ query_prepared_index <- function(
 #' @param obs Set to `"R"` (the default) for one query per row or `"C"` for
 #'   one query per column. A supplied neighbor matrix still has one row
 #'   per query.
-#' @return A neighbor graph with two matrices and one row per query.
-#'  * `idx` contains the 1-based indices of the neighbors in the reference data.
-#'  * `dist` contains their distances in the requested metric.
+#' @inherit graph_knn_query return
 #' @details
 #' To estimate recall, run [brute_force_knn_query()] on a sample of your
 #' queries using the full reference data, the same metric and the same `k`.
@@ -582,6 +584,9 @@ query_prepared_index <- function(
 #' iris_odd_nbrs <- rnnd_query(index = iris_even_index, query = iris_odd, k = 4)
 #' exact <- brute_force_knn_query(iris_odd, iris_even, k = 4)
 #' neighbor_overlap(iris_odd_nbrs, exact)
+#'
+#' # Get just the reference indices for each query.
+#' ids <- rnnd_query(iris_even_index, iris_odd, k = 4, return_distances = FALSE)
 #'
 #' @references
 #' Harwood, B., & Drummond, T. (2016).
@@ -606,7 +611,8 @@ rnnd_query <-
     init = NULL,
     n_threads = 0,
     verbose = FALSE,
-    obs = "R"
+    obs = "R",
+    return_distances = TRUE
   ) {
     obs <- match.arg(toupper(obs), c("C", "R"))
     n_threads <- check_n_threads(n_threads)
@@ -619,7 +625,7 @@ rnnd_query <-
     if (obs == "R") {
       query <- Matrix::t(query)
     }
-    check_query_search_controls(epsilon, max_search_fraction)
+    check_query_search_controls(epsilon, max_search_fraction, return_distances)
     if (prepared) {
       if (!is.null(init)) {
         stop("init must be NULL when querying a prepared index")
@@ -631,7 +637,8 @@ rnnd_query <-
         epsilon,
         max_search_fraction,
         n_threads,
-        verbose
+        verbose,
+        return_distances
       ))
     }
     check_sparse(index$data, query)
@@ -658,6 +665,7 @@ rnnd_query <-
         use_alt_metric = index$use_alt_metric,
         n_threads = n_threads,
         verbose = verbose,
+        return_distances = return_distances,
         check_reference_during_copy = check_reference_during_copy,
         prepared_query = prepared_query
       )
@@ -1865,10 +1873,14 @@ random_knn_query <-
 #'   `"C"` for observations in columns. Use the same orientation for
 #'   `query` and `reference`. A supplied neighbor matrix still has one
 #'   row per query.
-#' @return the approximate nearest neighbor graph as a list containing:
-#'   * `idx` a `n` by `k` matrix containing the nearest neighbor indices
-#'     specifying the row of the neighbor in `reference`.
-#'   * `dist` a `n` by `k` matrix containing the nearest neighbor distances.
+#' @param return_distances If `FALSE`, return only the neighbor indices.
+#'   The search still uses distances to rank neighbors but skips creating
+#'   the final distance matrix.
+#' @return By default, a list of two matrices with one row per query and
+#'   `k` columns. `idx` contains the 1-based indices of the nearest reference
+#'   observations and `dist` contains their distances in the requested metric.
+#'   With `return_distances = FALSE`, the result is the integer matrix
+#'   `idx` alone.
 #' @examples
 #' # 100 reference iris items
 #' iris_ref <- iris[iris$Species %in% c("setosa", "versicolor"), ]
@@ -1924,11 +1936,12 @@ graph_knn_query <- function(
   use_alt_metric = TRUE,
   n_threads = 0,
   verbose = FALSE,
-  obs = "R"
+  obs = "R",
+  return_distances = TRUE
 ) {
   obs <- match.arg(toupper(obs), c("C", "R"))
   n_threads <- check_n_threads(n_threads)
-  check_query_search_controls(epsilon, max_search_fraction)
+  check_query_search_controls(epsilon, max_search_fraction, return_distances)
   check_sparse(reference, query)
   reference <- x2m(reference, obs, "reference")
   query <- x2m(query, obs, "query")
@@ -1949,7 +1962,8 @@ graph_knn_query <- function(
     max_search_fraction = max_search_fraction,
     use_alt_metric = use_alt_metric,
     n_threads = n_threads,
-    verbose = verbose
+    verbose = verbose,
+    return_distances = return_distances
   )
 }
 
@@ -1967,6 +1981,7 @@ graph_knn_query_impl <- function(
   use_alt_metric,
   n_threads,
   verbose,
+  return_distances,
   check_reference_during_copy = FALSE,
   prepared_query = NULL
 ) {
@@ -2126,7 +2141,8 @@ graph_knn_query_impl <- function(
     epsilon = epsilon,
     max_search_fraction = max_search_fraction,
     n_threads = n_threads,
-    verbose = verbose
+    verbose = verbose,
+    return_distances = return_distances
   )
   if (is_sparse(reference)) {
     res <- do.call(
@@ -2171,7 +2187,7 @@ graph_knn_query_impl <- function(
       )
     )
   }
-  if (use_alt_metric) {
+  if (return_distances && use_alt_metric) {
     res$dist <-
       apply_alt_metric_correction(metric, res$dist)
   }
