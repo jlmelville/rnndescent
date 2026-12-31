@@ -68,8 +68,10 @@ graph_knn_query(
 
 - k:
 
-  Number of nearest neighbors to return. Optional if `init` is
-  specified.
+  Number of nearest neighbors to return. With an initial matrix or
+  graph, the default is its width. With `init = NULL` and a graph list
+  in `reference_graph`, the default is the width of that graph.
+  Otherwise supply `k` explicitly.
 
 - metric:
 
@@ -169,39 +171,19 @@ graph_knn_query(
 
 - init:
 
-  Initial `query` neighbor graph to optimize. If not provided, `k`
-  random neighbors are created. If provided, the input format must be
-  one of:
-
-  1.  A list containing:
-
-      - `idx` an `n` by `k` matrix containing the nearest neighbor
-        indices.
-
-      - `dist` (optional) an `n` by `k` matrix containing the nearest
-        neighbor distances.
-
-      If `k` and `init` are specified as arguments to this function, and
-      the number of neighbors provided in `init` is not equal to `k`
-      then:
-
-      - if `k` is smaller, only the `k` closest values in `init` are
-        retained.
-
-      - if `k` is larger, then random neighbors will be chosen to fill
-        `init` to the size of `k`. Note that there is no checking if any
-        of the random neighbors are duplicates of what is already in
-        `init` so effectively fewer than `k` neighbors may be chosen for
-        some observations under these circumstances.
-
-      If the input distances are omitted, they will be calculated for
-      you.
-
-  2.  A random projection forest, such as that returned from
-      [`rpf_build()`](https://jlmelville.github.io/rnndescent/dev/reference/rpf_build.md)
-      or
-      [`rpf_knn()`](https://jlmelville.github.io/rnndescent/dev/reference/rpf_knn.md)
-      with `ret_forest = TRUE`.
+  Starting neighbors for each query. Use `NULL` for random neighbors or
+  supply a random projection forest from
+  [`rpf_build()`](https://jlmelville.github.io/rnndescent/dev/reference/rpf_build.md)
+  or
+  [`rpf_knn()`](https://jlmelville.github.io/rnndescent/dev/reference/rpf_knn.md)
+  with `ret_forest = TRUE`. To choose the starting points, supply a
+  matrix of reference indices or a list with an `idx` matrix and an
+  optional `dist` matrix of the same size. Supply one row per query,
+  nearest first. Keep each distance with its index and use the requested
+  `metric`. Omit `dist` to calculate it. All indices are checked. The
+  search takes the first `k` columns without sorting, even when you
+  supply distances. At a tie, put the neighbors you prefer first. Random
+  neighbors fill empty slots before the search budget applies.
 
 - epsilon:
 
@@ -247,13 +229,9 @@ graph_knn_query(
 
 - obs:
 
-  set to `"C"` to indicate that the input `query` and `reference`
-  orientation stores each observation as a column (the orientation must
-  be consistent). The default `"R"` means that observations are stored
-  in each row. Storing the data by row is usually more convenient, but
-  internally your data will be converted to column storage. Passing it
-  already column-oriented will save some memory and (a small amount of)
-  CPU usage.
+  Set to `"R"` (the default) for observations in rows or `"C"` for
+  observations in columns. Use the same orientation for `query` and
+  `reference`. A supplied neighbor matrix still has one row per query.
 
 ## Value
 
@@ -303,11 +281,11 @@ iris_ref_graph <- nnd_knn(iris_ref, k = 4)
 iris_query_nn <- graph_knn_query(iris_query, iris_ref, iris_ref_graph,
   k = 4, metric = "euclidean", verbose = TRUE
 )
-#> 06:26:59 Using alt metric 'sqeuclidean' for 'euclidean'
-#> 06:26:59 Initializing from random neighbors
-#> 06:26:59 Generating random k-nearest neighbor graph from reference with k = 4
-#> 06:26:59 Searching nearest neighbor graph with epsilon = 0.1 and max_search_fraction = 1
-#> 06:26:59 Finished
+#> 01:49:29 Using alt metric 'sqeuclidean' for 'euclidean'
+#> 01:49:29 Initializing from random neighbors
+#> 01:49:29 Generating random k-nearest neighbor graph from reference with k = 4
+#> 01:49:29 Searching nearest neighbor graph with epsilon = 0.1 and max_search_fraction = 1
+#> 01:49:29 Finished
 
 # A more complete example, converting the initial knn into a search graph
 # and using a filtered random projection forest to initialize the search

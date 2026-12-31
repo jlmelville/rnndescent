@@ -118,7 +118,8 @@ are not allowed.</p></dd>
 
 
 <dt id="arg-k">k<a class="anchor" aria-label="anchor" href="#arg-k"></a></dt>
-<dd><p>Number of nearest neighbors to return.</p></dd>
+<dd><p>Number of nearest neighbors to return. With a supplied matrix or
+graph in <code>init</code>, set <code>k = NULL</code> to use its width.</p></dd>
 
 
 <dt id="arg-epsilon">epsilon<a class="anchor" aria-label="anchor" href="#arg-epsilon"></a></dt>
@@ -149,8 +150,10 @@ and filling any empty slots takes place before this budget applies.</p></dd>
 index uses its stored search forest, or random neighbors if it has no
 forest. To choose the starting points, supply a matrix of reference
 indices, a graph list with <code>idx</code> and optional <code>dist</code>, or a compatible
-random projection forest. A prepared index uses its own forest and
-requires <code>init = NULL</code>.</p></dd>
+random projection forest. For a matrix or graph, supply one row per
+query, nearest first. Only the first <code>k</code> columns are used, even when
+<code>dist</code> is supplied. See <code><a href="graph_knn_query.html">graph_knn_query()</a></code> for details.
+A prepared index uses its own forest and requires <code>init = NULL</code>.</p></dd>
 
 
 <dt id="arg-n-threads">n_threads<a class="anchor" aria-label="anchor" href="#arg-n-threads"></a></dt>
@@ -162,12 +165,9 @@ requires <code>init = NULL</code>.</p></dd>
 
 
 <dt id="arg-obs">obs<a class="anchor" aria-label="anchor" href="#arg-obs"></a></dt>
-<dd><p>set to <code>"C"</code> to indicate that the input <code>data</code> orientation stores
-each observation as a column. The default <code>"R"</code> means that observations are
-stored in each row. Storing the data by row is usually more convenient, but
-internally your data will be converted to column storage. Passing it
-already column-oriented will save some memory and (a small amount of) CPU
-usage.</p></dd>
+<dd><p>Set to <code>"R"</code> (the default) for one query per row or <code>"C"</code> for
+one query per column. A supplied neighbor matrix still has one row
+per query.</p></dd>
 
 </dl></div>
     <div class="section level2">

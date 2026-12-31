@@ -189,11 +189,13 @@ Set <code>use_alt_metric = FALSE</code> to use ordinary Jaccard for queries.</p>
 <dd><p>How to initialize the training graph. The default, <code>"tree"</code>,
 finds candidate neighbors with a random projection forest using <code>margin</code>.
 Use <code>"rand"</code> for random neighbors, or supply an index matrix or a graph
-list with an <code>idx</code> matrix and optional <code>dist</code> matrix. Each row gives one
-observation's neighbors in increasing distance order. Distances use the
-requested <code>metric</code>. Omit <code>dist</code> to calculate them from <code>data</code>.
-If the graph is wider than <code>k</code>, only the first <code>k</code> columns are used.
-If it is narrower, random neighbors fill the remaining slots.</p></dd>
+list with an <code>idx</code> matrix and optional <code>dist</code> matrix of the same size.
+Supply one row per observation, nearest first. Keep each distance with
+its index and use the requested <code>metric</code>. Omit <code>dist</code> to calculate it.
+All indices are checked. Only the first <code>k</code> columns supply starting
+neighbors, even if later columns contain closer neighbors. Each pair
+is considered in both directions, so another row can supply a neighbor
+before the first iteration. Random neighbors fill any remaining slots.</p></dd>
 
 
 <dt id="arg-n-trees">n_trees<a class="anchor" aria-label="anchor" href="#arg-n-trees"></a></dt>
@@ -251,11 +253,10 @@ is set to <code>k</code> or <code>60</code>, whichever is smaller. When <code>n_
 
 
 <dt id="arg-low-memory">low_memory<a class="anchor" aria-label="anchor" href="#arg-low-memory"></a></dt>
-<dd><p>If <code>TRUE</code>, use a lower memory, but more
-computationally expensive approach to index construction. If set to
-<code>FALSE</code>, you should see a noticeable speed improvement, especially when
-using a smaller number of threads, so this is worth trying if you have the
-memory to spare.</p></dd>
+<dd><p>Set to <code>FALSE</code> to cache comparisons during refinement
+at the cost of extra memory. The default (<code>TRUE</code>) can skip pairs
+already compared in tree leaves on some builds. Compare complete
+calls on your data to see which setting is faster.</p></dd>
 
 
 <dt id="arg-weight-by-degree">weight_by_degree<a class="anchor" aria-label="anchor" href="#arg-weight-by-degree"></a></dt>
@@ -319,12 +320,10 @@ end of each iteration.</p></li>
 
 
 <dt id="arg-obs">obs<a class="anchor" aria-label="anchor" href="#arg-obs"></a></dt>
-<dd><p>set to <code>"C"</code> to indicate that the input <code>data</code> orientation stores
-each observation as a column. The default <code>"R"</code> means that observations are
-stored in each row. Storing the data by row is usually more convenient, but
-internally your data will be converted to column storage. Passing it
-already column-oriented will save some memory and (a small amount of) CPU
-usage.</p></dd>
+<dd><p>Set to <code>"R"</code> (the default) for observations in rows or
+<code>"C"</code> for observations in columns. Some tree builds can read a plain
+double matrix directly by row. If you transpose the data to try
+<code>"C"</code>, include that step when comparing run times.</p></dd>
 
 </dl></div>
     <div class="section level2">

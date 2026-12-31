@@ -173,12 +173,14 @@ rnnd_build(
   How to initialize the training graph. The default, `"tree"`, finds
   candidate neighbors with a random projection forest using `margin`.
   Use `"rand"` for random neighbors, or supply an index matrix or a
-  graph list with an `idx` matrix and optional `dist` matrix. Each row
-  gives one observation's neighbors in increasing distance order.
-  Distances use the requested `metric`. Omit `dist` to calculate them
-  from `data`. If the graph is wider than `k`, only the first `k`
-  columns are used. If it is narrower, random neighbors fill the
-  remaining slots.
+  graph list with an `idx` matrix and optional `dist` matrix of the same
+  size. Supply one row per observation, nearest first. Keep each
+  distance with its index and use the requested `metric`. Omit `dist` to
+  calculate it. All indices are checked. Only the first `k` columns
+  supply starting neighbors, even if later columns contain closer
+  neighbors. Each pair is considered in both directions, so another row
+  can supply a neighbor before the first iteration. Random neighbors
+  fill any remaining slots.
 
 - n_trees:
 
@@ -237,10 +239,10 @@ rnnd_build(
 
 - low_memory:
 
-  If `TRUE`, use a lower memory, but more computationally expensive
-  approach to index construction. If set to `FALSE`, you should see a
-  noticeable speed improvement, especially when using a smaller number
-  of threads, so this is worth trying if you have the memory to spare.
+  Set to `FALSE` to cache comparisons during refinement at the cost of
+  extra memory. The default (`TRUE`) can skip pairs already compared in
+  tree leaves on some builds. Compare complete calls on your data to see
+  which setting is faster.
 
 - weight_by_degree:
 
@@ -307,12 +309,10 @@ rnnd_build(
 
 - obs:
 
-  set to `"C"` to indicate that the input `data` orientation stores each
-  observation as a column. The default `"R"` means that observations are
-  stored in each row. Storing the data by row is usually more
-  convenient, but internally your data will be converted to column
-  storage. Passing it already column-oriented will save some memory and
-  (a small amount of) CPU usage.
+  Set to `"R"` (the default) for observations in rows or `"C"` for
+  observations in columns. Some tree builds can read a plain double
+  matrix directly by row. If you transpose the data to try `"C"`,
+  include that step when comparing run times.
 
 ## Value
 

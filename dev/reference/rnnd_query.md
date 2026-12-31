@@ -56,7 +56,8 @@ rnnd_query(
 
 - k:
 
-  Number of nearest neighbors to return.
+  Number of nearest neighbors to return. With a supplied matrix or graph
+  in `init`, set `k = NULL` to use its width.
 
 - epsilon:
 
@@ -87,7 +88,11 @@ rnnd_query(
   its stored search forest, or random neighbors if it has no forest. To
   choose the starting points, supply a matrix of reference indices, a
   graph list with `idx` and optional `dist`, or a compatible random
-  projection forest. A prepared index uses its own forest and requires
+  projection forest. For a matrix or graph, supply one row per query,
+  nearest first. Only the first `k` columns are used, even when `dist`
+  is supplied. See
+  [`graph_knn_query()`](https://jlmelville.github.io/rnndescent/dev/reference/graph_knn_query.md)
+  for details. A prepared index uses its own forest and requires
   `init = NULL`.
 
 - n_threads:
@@ -100,12 +105,9 @@ rnnd_query(
 
 - obs:
 
-  set to `"C"` to indicate that the input `data` orientation stores each
-  observation as a column. The default `"R"` means that observations are
-  stored in each row. Storing the data by row is usually more
-  convenient, but internally your data will be converted to column
-  storage. Passing it already column-oriented will save some memory and
-  (a small amount of) CPU usage.
+  Set to `"R"` (the default) for one query per row or `"C"` for one
+  query per column. A supplied neighbor matrix still has one row per
+  query.
 
 ## Value
 

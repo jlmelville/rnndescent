@@ -148,34 +148,16 @@ nnd_knn(
 
 - init:
 
-  Name of the initialization strategy or initial `data` neighbor graph
-  to optimize. One of:
-
-  - `"rand"` random initialization (the default).
-
-  - `"tree"` use the random projection tree method of Dasgupta and
-    Freund (2008).
-
-  - a matrix of neighbor indices or a list containing:
-
-    - `idx` an `n` by `k` matrix containing the nearest neighbor
-      indices.
-
-    - `dist` (optional) an `n` by `k` matrix containing the nearest
-      neighbor distances. If the input distances are omitted, they will
-      be calculated for you.
-
-  If `k` and `init` are specified as arguments to this function, and the
-  number of neighbors provided in `init` is not equal to `k` then:
-
-  - if `k` is smaller, only the `k` closest values in `init` are
-    retained.
-
-  - if `k` is larger, then random neighbors will be chosen to fill
-    `init` to the size of `k`. Note that there is no checking if any of
-    the random neighbors are duplicates of what is already in `init` so
-    effectively fewer than `k` neighbors may be chosen for some
-    observations under these circumstances.
+  Use `"rand"` (the default) for random neighbors or `"tree"` for a
+  random projection forest (Dasgupta and Freund, 2008). Alternatively,
+  supply a matrix of neighbor indices or a list with an `idx` matrix and
+  an optional `dist` matrix of the same size. Supply one row per
+  observation, nearest first. Keep each distance with its index and use
+  the requested `metric`. Omit `dist` to calculate it. All indices are
+  checked. Only the first `k` columns supply starting neighbors, even if
+  later columns contain closer neighbors. Each pair is considered in
+  both directions, so another row can supply a neighbor even when
+  `n_iters = 0`. Random neighbors fill any remaining slots.
 
 - init_args:
 
@@ -212,10 +194,10 @@ nnd_knn(
 
 - low_memory:
 
-  If `TRUE`, use a lower memory, but more computationally expensive
-  approach to index construction. If set to `FALSE`, you should see a
-  noticeable speed improvement, especially when using a smaller number
-  of threads, so this is worth trying if you have the memory to spare.
+  Set to `FALSE` to cache comparisons during refinement at the cost of
+  extra memory. The default (`TRUE`) can skip pairs already compared in
+  tree leaves on some builds. Compare complete calls on your data to see
+  which setting is faster.
 
 - weight_by_degree:
 
@@ -257,12 +239,10 @@ nnd_knn(
 
 - obs:
 
-  set to `"C"` to indicate that the input `data` orientation stores each
-  observation as a column. The default `"R"` means that observations are
-  stored in each row. Storing the data by row is usually more
-  convenient, but internally your data will be converted to column
-  storage. Passing it already column-oriented will save some memory and
-  (a small amount of) CPU usage.
+  Set to `"R"` (the default) for observations in rows or `"C"` for
+  observations in columns. Some tree builds can read a plain double
+  matrix directly by row. If you transpose the data to try `"C"`,
+  include that step when comparing run times.
 
 - ret_forest:
 
@@ -321,11 +301,11 @@ iris_nn <- nnd_knn(iris, k = 4, metric = "manhattan", n_threads = 1)
 
 # Use verbose flag to see information about progress
 iris_nn <- nnd_knn(iris, k = 4, metric = "euclidean", verbose = TRUE)
-#> 06:27:00 Using alt metric 'sqeuclidean' for 'euclidean'
-#> 06:27:00 Initializing neighbors using 'rand' method
-#> 06:27:00 Generating random k-nearest neighbor graph with k = 4
-#> 06:27:00 Running nearest neighbor descent for 7 iterations
-#> 06:27:00 Finished
+#> 01:49:30 Using alt metric 'sqeuclidean' for 'euclidean'
+#> 01:49:30 Initializing neighbors using 'rand' method
+#> 01:49:30 Generating random k-nearest neighbor graph with k = 4
+#> 01:49:30 Running nearest neighbor descent for 7 iterations
+#> 01:49:30 Finished
 
 # Nearest neighbor descent uses random initialization, but you can pass any
 # approximation using the init argument (as long as the metrics used to
@@ -335,11 +315,11 @@ iris_nn <- random_knn(iris, k = 4, metric = "euclidean")
 iris_nn <- nnd_knn(
   iris, init = iris_nn, metric = "euclidean", verbose = TRUE
 )
-#> 06:27:00 Using alt metric 'sqeuclidean' for 'euclidean'
-#> 06:27:00 Initializing from user-supplied graph
-#> 06:27:00 Applying metric correction to initial distances from 'euclidean' to 'sqeuclidean'
-#> 06:27:00 Running nearest neighbor descent for 7 iterations
-#> 06:27:00 Finished
+#> 01:49:30 Using alt metric 'sqeuclidean' for 'euclidean'
+#> 01:49:30 Initializing from user-supplied graph
+#> 01:49:30 Applying metric correction to initial distances from 'euclidean' to 'sqeuclidean'
+#> 01:49:30 Running nearest neighbor descent for 7 iterations
+#> 01:49:30 Finished
 
 # Number of iterations controls how much optimization is attempted. A smaller
 # value will run faster but give poorer results
@@ -363,9 +343,7 @@ iris_nn <- nnd_knn(
 set.seed(1337)
 iris_nn <- nnd_knn(iris, k = 4, metric = "euclidean", n_iters = 5, delta = 0)
 
-# A faster version of the algorithm is available that avoids repeated
-# distance calculations at the cost of using more RAM. Set low_memory to
-# FALSE to try it.
+# Cache comparisons during refinement at the cost of extra memory.
 set.seed(1337)
 iris_nn <- nnd_knn(iris, k = 4, metric = "euclidean", low_memory = FALSE)
 

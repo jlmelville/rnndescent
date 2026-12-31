@@ -163,23 +163,17 @@ a dense numeric vector of 0s and 1s):</p><ul><li><p><code>"dice"</code></p></li>
 
 
 <dt id="arg-init">init<a class="anchor" aria-label="anchor" href="#arg-init"></a></dt>
-<dd><p>Name of the initialization strategy or initial <code>data</code> neighbor
-graph to optimize. One of:</p><ul><li><p><code>"rand"</code> random initialization (the default).</p></li>
-<li><p><code>"tree"</code> use the random projection tree method of Dasgupta and Freund
-(2008).</p></li>
-<li><p>a matrix of neighbor indices or a list containing:</p><ul><li><p><code>idx</code> an <code>n</code> by <code>k</code> matrix containing the nearest neighbor indices.</p></li>
-<li><p><code>dist</code> (optional) an <code>n</code> by <code>k</code> matrix containing the nearest
-neighbor distances. If the input distances are omitted, they will be
-calculated for you.</p></li>
-</ul></li>
-</ul><p>If <code>k</code> and <code>init</code> are specified as arguments to this function, and the
-number of neighbors provided in <code>init</code> is not equal to <code>k</code> then:</p><ul><li><p>if <code>k</code> is smaller, only the <code>k</code> closest values in <code>init</code> are retained.</p></li>
-<li><p>if <code>k</code> is larger, then random neighbors will be chosen to fill <code>init</code> to
-the size of <code>k</code>. Note that there is no checking if any of the random
-neighbors are duplicates of what is already in <code>init</code> so effectively fewer
-than <code>k</code> neighbors may be chosen for some observations under these
-circumstances.</p></li>
-</ul></dd>
+<dd><p>Use <code>"rand"</code> (the default) for random neighbors or <code>"tree"</code>
+for a random projection forest (Dasgupta and Freund, 2008).
+Alternatively, supply a matrix of neighbor indices or a list with
+an <code>idx</code> matrix and an optional <code>dist</code> matrix of the same size.
+Supply one row per observation, nearest first. Keep each distance with
+its index and use the requested <code>metric</code>. Omit <code>dist</code> to calculate it.
+All indices are checked. Only the first <code>k</code> columns supply starting
+neighbors, even if later columns contain closer neighbors.
+Each pair is considered in both directions, so another row can supply
+a neighbor even when <code>n_iters = 0</code>. Random neighbors fill any remaining
+slots.</p></dd>
 
 
 <dt id="arg-init-args">init_args<a class="anchor" aria-label="anchor" href="#arg-init-args"></a></dt>
@@ -214,11 +208,10 @@ be updated at each iteration.</p></dd>
 
 
 <dt id="arg-low-memory">low_memory<a class="anchor" aria-label="anchor" href="#arg-low-memory"></a></dt>
-<dd><p>If <code>TRUE</code>, use a lower memory, but more
-computationally expensive approach to index construction. If set to
-<code>FALSE</code>, you should see a noticeable speed improvement, especially
-when using a smaller number of threads, so this is worth trying if you have
-the memory to spare.</p></dd>
+<dd><p>Set to <code>FALSE</code> to cache comparisons during refinement
+at the cost of extra memory. The default (<code>TRUE</code>) can skip pairs
+already compared in tree leaves on some builds. Compare complete
+calls on your data to see which setting is faster.</p></dd>
 
 
 <dt id="arg-weight-by-degree">weight_by_degree<a class="anchor" aria-label="anchor" href="#arg-weight-by-degree"></a></dt>
@@ -258,12 +251,10 @@ end of each iteration.</p></li>
 
 
 <dt id="arg-obs">obs<a class="anchor" aria-label="anchor" href="#arg-obs"></a></dt>
-<dd><p>set to <code>"C"</code> to indicate that the input <code>data</code> orientation stores
-each observation as a column. The default <code>"R"</code> means that observations are
-stored in each row. Storing the data by row is usually more convenient, but
-internally your data will be converted to column storage. Passing it
-already column-oriented will save some memory and (a small amount of) CPU
-usage.</p></dd>
+<dd><p>Set to <code>"R"</code> (the default) for observations in rows or
+<code>"C"</code> for observations in columns. Some tree builds can read a plain
+double matrix directly by row. If you transpose the data to try
+<code>"C"</code>, include that step when comparing run times.</p></dd>
 
 
 <dt id="arg-ret-forest">ret_forest<a class="anchor" aria-label="anchor" href="#arg-ret-forest"></a></dt>
@@ -320,11 +311,11 @@ ACM.
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="co"># Use verbose flag to see information about progress</span></span></span>
 <span class="r-in"><span><span class="va">iris_nn</span> <span class="op">&lt;-</span> <span class="fu">nnd_knn</span><span class="op">(</span><span class="va">iris</span>, k <span class="op">=</span> <span class="fl">4</span>, metric <span class="op">=</span> <span class="st">"euclidean"</span>, verbose <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> 06:27:00 Using alt metric 'sqeuclidean' for 'euclidean'</span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> 06:27:00 Initializing neighbors using 'rand' method</span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> 06:27:00 Generating random k-nearest neighbor graph with k = 4</span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> 06:27:00 Running nearest neighbor descent for 7 iterations</span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> 06:27:00 Finished</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> 01:49:30 Using alt metric 'sqeuclidean' for 'euclidean'</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> 01:49:30 Initializing neighbors using 'rand' method</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> 01:49:30 Generating random k-nearest neighbor graph with k = 4</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> 01:49:30 Running nearest neighbor descent for 7 iterations</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> 01:49:30 Finished</span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="co"># Nearest neighbor descent uses random initialization, but you can pass any</span></span></span>
 <span class="r-in"><span><span class="co"># approximation using the init argument (as long as the metrics used to</span></span></span>
@@ -334,11 +325,11 @@ ACM.
 <span class="r-in"><span><span class="va">iris_nn</span> <span class="op">&lt;-</span> <span class="fu">nnd_knn</span><span class="op">(</span></span></span>
 <span class="r-in"><span>  <span class="va">iris</span>, init <span class="op">=</span> <span class="va">iris_nn</span>, metric <span class="op">=</span> <span class="st">"euclidean"</span>, verbose <span class="op">=</span> <span class="cn">TRUE</span></span></span>
 <span class="r-in"><span><span class="op">)</span></span></span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> 06:27:00 Using alt metric 'sqeuclidean' for 'euclidean'</span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> 06:27:00 Initializing from user-supplied graph</span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> 06:27:00 Applying metric correction to initial distances from 'euclidean' to 'sqeuclidean'</span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> 06:27:00 Running nearest neighbor descent for 7 iterations</span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> 06:27:00 Finished</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> 01:49:30 Using alt metric 'sqeuclidean' for 'euclidean'</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> 01:49:30 Initializing from user-supplied graph</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> 01:49:30 Applying metric correction to initial distances from 'euclidean' to 'sqeuclidean'</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> 01:49:30 Running nearest neighbor descent for 7 iterations</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> 01:49:30 Finished</span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="co"># Number of iterations controls how much optimization is attempted. A smaller</span></span></span>
 <span class="r-in"><span><span class="co"># value will run faster but give poorer results</span></span></span>
@@ -362,9 +353,7 @@ ACM.
 <span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">1337</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="va">iris_nn</span> <span class="op">&lt;-</span> <span class="fu">nnd_knn</span><span class="op">(</span><span class="va">iris</span>, k <span class="op">=</span> <span class="fl">4</span>, metric <span class="op">=</span> <span class="st">"euclidean"</span>, n_iters <span class="op">=</span> <span class="fl">5</span>, delta <span class="op">=</span> <span class="fl">0</span><span class="op">)</span></span></span>
 <span class="r-in"><span></span></span>
-<span class="r-in"><span><span class="co"># A faster version of the algorithm is available that avoids repeated</span></span></span>
-<span class="r-in"><span><span class="co"># distance calculations at the cost of using more RAM. Set low_memory to</span></span></span>
-<span class="r-in"><span><span class="co"># FALSE to try it.</span></span></span>
+<span class="r-in"><span><span class="co"># Cache comparisons during refinement at the cost of extra memory.</span></span></span>
 <span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">1337</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="va">iris_nn</span> <span class="op">&lt;-</span> <span class="fu">nnd_knn</span><span class="op">(</span><span class="va">iris</span>, k <span class="op">=</span> <span class="fl">4</span>, metric <span class="op">=</span> <span class="st">"euclidean"</span>, low_memory <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span></span>
 <span class="r-in"><span></span></span>
