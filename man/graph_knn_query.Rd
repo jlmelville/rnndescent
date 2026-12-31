@@ -50,8 +50,10 @@ list from \code{\link[=nnd_knn]{nnd_knn()}} or a square \code{dgCMatrix} with th
 of observation \code{i} in column \code{i}. To convert a list to this format, use
 \code{knn_to_sparse(graph, transpose = TRUE)}.}
 
-\item{k}{Number of nearest neighbors to return. Optional if \code{init} is
-specified.}
+\item{k}{Number of nearest neighbors to return. With an initial matrix or
+graph, the default is its width. With \code{init = NULL} and a graph list in
+\code{reference_graph}, the default is the width of that graph. Otherwise
+supply \code{k} explicitly.}
 
 \item{metric}{Type of distance calculation to use. One of:
 \itemize{
@@ -115,32 +117,17 @@ a dense numeric vector of 0s and 1s):
 \item \code{"yule"}
 }}
 
-\item{init}{Initial \code{query} neighbor graph to optimize. If not provided, \code{k}
-random neighbors are created. If provided, the input format must be one of:
-\enumerate{
-\item A list containing:
-\itemize{
-\item \code{idx} an \code{n} by \code{k} matrix containing the nearest neighbor indices.
-\item \code{dist} (optional) an \code{n} by \code{k} matrix containing the nearest
-neighbor distances.
-}
-
-If \code{k} and \code{init} are specified as arguments to this function, and the
-number of neighbors provided in \code{init} is not equal to \code{k} then:
-\itemize{
-\item if \code{k} is smaller, only the \code{k} closest values in \code{init} are
-retained.
-\item if \code{k} is larger, then random neighbors will be chosen to fill
-\code{init} to the size of \code{k}. Note that there is no checking if any of
-the random neighbors are duplicates of what is already in \code{init} so
-effectively fewer than \code{k} neighbors may be chosen for some
-observations under these circumstances.
-}
-
-If the input distances are omitted, they will be calculated for you.
-\item A random projection forest, such as that returned from \code{\link[=rpf_build]{rpf_build()}} or
+\item{init}{Starting neighbors for each query. Use \code{NULL} for random
+neighbors or supply a random projection forest from \code{\link[=rpf_build]{rpf_build()}} or
 \code{\link[=rpf_knn]{rpf_knn()}} with \code{ret_forest = TRUE}.
-}}
+To choose the starting points, supply a matrix of reference indices or
+a list with an \code{idx} matrix and an optional \code{dist} matrix of the same size.
+Supply one row per query, nearest first. Keep each distance with its
+index and use the requested \code{metric}. Omit \code{dist} to calculate it.
+All indices are checked. The search takes the first \code{k} columns without
+sorting, even when you supply distances. At a tie, put the neighbors
+you prefer first. Random neighbors fill empty slots before the search
+budget applies.}
 
 \item{epsilon}{Controls how far to explore beyond the current neighbors
 during graph search (Iwasaki and Miyazaki, 2018). The search multiplies
@@ -173,12 +160,10 @@ the metric is fetched from there and this setting is ignored.}
 
 \item{verbose}{If \code{TRUE}, log information to the console.}
 
-\item{obs}{set to \code{"C"} to indicate that the input \code{query} and \code{reference}
-orientation stores each observation as a column (the orientation must be
-consistent). The default \code{"R"} means that observations are stored in each
-row. Storing the data by row is usually more convenient, but internally
-your data will be converted to column storage. Passing it already
-column-oriented will save some memory and (a small amount of) CPU usage.}
+\item{obs}{Set to \code{"R"} (the default) for observations in rows or
+\code{"C"} for observations in columns. Use the same orientation for
+\code{query} and \code{reference}. A supplied neighbor matrix still has one
+row per query.}
 }
 \value{
 the approximate nearest neighbor graph as a list containing:

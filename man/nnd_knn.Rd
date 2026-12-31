@@ -101,31 +101,17 @@ a dense numeric vector of 0s and 1s):
 \item \code{"yule"}
 }}
 
-\item{init}{Name of the initialization strategy or initial \code{data} neighbor
-graph to optimize. One of:
-\itemize{
-\item \code{"rand"} random initialization (the default).
-\item \code{"tree"} use the random projection tree method of Dasgupta and Freund
-(2008).
-\item a matrix of neighbor indices or a list containing:
-\itemize{
-\item \code{idx} an \code{n} by \code{k} matrix containing the nearest neighbor indices.
-\item \code{dist} (optional) an \code{n} by \code{k} matrix containing the nearest
-neighbor distances. If the input distances are omitted, they will be
-calculated for you.
-}
-}
-
-If \code{k} and \code{init} are specified as arguments to this function, and the
-number of neighbors provided in \code{init} is not equal to \code{k} then:
-\itemize{
-\item if \code{k} is smaller, only the \code{k} closest values in \code{init} are retained.
-\item if \code{k} is larger, then random neighbors will be chosen to fill \code{init} to
-the size of \code{k}. Note that there is no checking if any of the random
-neighbors are duplicates of what is already in \code{init} so effectively fewer
-than \code{k} neighbors may be chosen for some observations under these
-circumstances.
-}}
+\item{init}{Use \code{"rand"} (the default) for random neighbors or \code{"tree"}
+for a random projection forest (Dasgupta and Freund, 2008).
+Alternatively, supply a matrix of neighbor indices or a list with
+an \code{idx} matrix and an optional \code{dist} matrix of the same size.
+Supply one row per observation, nearest first. Keep each distance with
+its index and use the requested \code{metric}. Omit \code{dist} to calculate it.
+All indices are checked. Only the first \code{k} columns supply starting
+neighbors, even if later columns contain closer neighbors.
+Each pair is considered in both directions, so another row can supply
+a neighbor even when \code{n_iters = 0}. Random neighbors fill any remaining
+slots.}
 
 \item{init_args}{a list containing arguments to pass to the random partition
 forest initialization. See \code{\link[=rpf_knn]{rpf_knn()}} for possible arguments. To avoid
@@ -150,11 +136,10 @@ the smaller the amount of progress between iterations is allowed. Default
 value of \code{0.001} means that at least 0.1\% of the neighbor graph must
 be updated at each iteration.}
 
-\item{low_memory}{If \code{TRUE}, use a lower memory, but more
-computationally expensive approach to index construction. If set to
-\code{FALSE}, you should see a noticeable speed improvement, especially
-when using a smaller number of threads, so this is worth trying if you have
-the memory to spare.}
+\item{low_memory}{Set to \code{FALSE} to cache comparisons during refinement
+at the cost of extra memory. The default (\code{TRUE}) can skip pairs
+already compared in tree leaves on some builds. Compare complete
+calls on your data to see which setting is faster.}
 
 \item{weight_by_degree}{If \code{TRUE}, then candidates for the local join are
 weighted according to their in-degree, so that if there are more than
@@ -184,12 +169,10 @@ Queries using the resulting Jaccard forest use log scoring by default. Set
 end of each iteration.
 }}
 
-\item{obs}{set to \code{"C"} to indicate that the input \code{data} orientation stores
-each observation as a column. The default \code{"R"} means that observations are
-stored in each row. Storing the data by row is usually more convenient, but
-internally your data will be converted to column storage. Passing it
-already column-oriented will save some memory and (a small amount of) CPU
-usage.}
+\item{obs}{Set to \code{"R"} (the default) for observations in rows or
+\code{"C"} for observations in columns. Some tree builds can read a plain
+double matrix directly by row. If you transpose the data to try
+\code{"C"}, include that step when comparing run times.}
 
 \item{ret_forest}{If \code{TRUE} and \code{init = "tree"} then the RP forest used to
 initialize the nearest neighbors will be returned with the nearest neighbor
@@ -261,9 +244,7 @@ iris_nn <- nnd_knn(
 set.seed(1337)
 iris_nn <- nnd_knn(iris, k = 4, metric = "euclidean", n_iters = 5, delta = 0)
 
-# A faster version of the algorithm is available that avoids repeated
-# distance calculations at the cost of using more RAM. Set low_memory to
-# FALSE to try it.
+# Cache comparisons during refinement at the cost of extra memory.
 set.seed(1337)
 iris_nn <- nnd_knn(iris, k = 4, metric = "euclidean", low_memory = FALSE)
 

@@ -36,7 +36,8 @@ The reference and query data must both be sparse or both be dense.
 Numeric feature values must be finite: \code{NA}, \code{NaN}, \code{Inf} and \code{-Inf}
 are not allowed.}
 
-\item{k}{Number of nearest neighbors to return.}
+\item{k}{Number of nearest neighbors to return. With a supplied matrix or
+graph in \code{init}, set \code{k = NULL} to use its width.}
 
 \item{epsilon}{Controls how far to explore beyond the current neighbors
 during graph search (Iwasaki and Miyazaki, 2018). The search multiplies
@@ -61,19 +62,18 @@ and filling any empty slots takes place before this budget applies.}
 index uses its stored search forest, or random neighbors if it has no
 forest. To choose the starting points, supply a matrix of reference
 indices, a graph list with \code{idx} and optional \code{dist}, or a compatible
-random projection forest. A prepared index uses its own forest and
-requires \code{init = NULL}.}
+random projection forest. For a matrix or graph, supply one row per
+query, nearest first. Only the first \code{k} columns are used, even when
+\code{dist} is supplied. See \code{\link[=graph_knn_query]{graph_knn_query()}} for details.
+A prepared index uses its own forest and requires \code{init = NULL}.}
 
 \item{n_threads}{Number of threads to use.}
 
 \item{verbose}{If \code{TRUE}, log information to the console.}
 
-\item{obs}{set to \code{"C"} to indicate that the input \code{data} orientation stores
-each observation as a column. The default \code{"R"} means that observations are
-stored in each row. Storing the data by row is usually more convenient, but
-internally your data will be converted to column storage. Passing it
-already column-oriented will save some memory and (a small amount of) CPU
-usage.}
+\item{obs}{Set to \code{"R"} (the default) for one query per row or \code{"C"} for
+one query per column. A supplied neighbor matrix still has one row
+per query.}
 }
 \value{
 A neighbor graph with two matrices and one row per query.

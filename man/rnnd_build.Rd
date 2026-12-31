@@ -119,11 +119,13 @@ Set \code{use_alt_metric = FALSE} to use ordinary Jaccard for queries.}
 \item{init}{How to initialize the training graph. The default, \code{"tree"},
 finds candidate neighbors with a random projection forest using \code{margin}.
 Use \code{"rand"} for random neighbors, or supply an index matrix or a graph
-list with an \code{idx} matrix and optional \code{dist} matrix. Each row gives one
-observation's neighbors in increasing distance order. Distances use the
-requested \code{metric}. Omit \code{dist} to calculate them from \code{data}.
-If the graph is wider than \code{k}, only the first \code{k} columns are used.
-If it is narrower, random neighbors fill the remaining slots.}
+list with an \code{idx} matrix and optional \code{dist} matrix of the same size.
+Supply one row per observation, nearest first. Keep each distance with
+its index and use the requested \code{metric}. Omit \code{dist} to calculate it.
+All indices are checked. Only the first \code{k} columns supply starting
+neighbors, even if later columns contain closer neighbors. Each pair
+is considered in both directions, so another row can supply a neighbor
+before the first iteration. Random neighbors fill any remaining slots.}
 
 \item{n_trees}{The number of trees to use in the RP forest. A larger number
 will give more accurate results at the cost of a longer computation time.
@@ -165,11 +167,10 @@ is set to \code{k} or \code{60}, whichever is smaller. When \code{n_iters} is po
 \code{max_candidates} cannot exceed the number of observations. With
 \code{n_iters = 0}, no candidate heaps are allocated.}
 
-\item{low_memory}{If \code{TRUE}, use a lower memory, but more
-computationally expensive approach to index construction. If set to
-\code{FALSE}, you should see a noticeable speed improvement, especially when
-using a smaller number of threads, so this is worth trying if you have the
-memory to spare.}
+\item{low_memory}{Set to \code{FALSE} to cache comparisons during refinement
+at the cost of extra memory. The default (\code{TRUE}) can skip pairs
+already compared in tree leaves on some builds. Compare complete
+calls on your data to see which setting is faster.}
 
 \item{weight_by_degree}{If \code{TRUE}, then candidates for the local join are
 weighted according to their in-degree, so that if there are more than
@@ -217,12 +218,10 @@ nearest neighbor descent stage when \code{verbose = TRUE}. Options are:
 end of each iteration.
 }}
 
-\item{obs}{set to \code{"C"} to indicate that the input \code{data} orientation stores
-each observation as a column. The default \code{"R"} means that observations are
-stored in each row. Storing the data by row is usually more convenient, but
-internally your data will be converted to column storage. Passing it
-already column-oriented will save some memory and (a small amount of) CPU
-usage.}
+\item{obs}{Set to \code{"R"} (the default) for observations in rows or
+\code{"C"} for observations in columns. Some tree builds can read a plain
+double matrix directly by row. If you transpose the data to try
+\code{"C"}, include that step when comparing run times.}
 }
 \value{
 the approximate nearest neighbor index, a list containing:

@@ -37,11 +37,13 @@
 #' @param init How to initialize the training graph. The default, `"tree"`,
 #'   finds candidate neighbors with a random projection forest using `margin`.
 #'   Use `"rand"` for random neighbors, or supply an index matrix or a graph
-#'   list with an `idx` matrix and optional `dist` matrix. Each row gives one
-#'   observation's neighbors in increasing distance order. Distances use the
-#'   requested `metric`. Omit `dist` to calculate them from `data`.
-#'   If the graph is wider than `k`, only the first `k` columns are used.
-#'   If it is narrower, random neighbors fill the remaining slots.
+#'   list with an `idx` matrix and optional `dist` matrix of the same size.
+#'   Supply one row per observation, nearest first. Keep each distance with
+#'   its index and use the requested `metric`. Omit `dist` to calculate it.
+#'   All indices are checked. Only the first `k` columns supply starting
+#'   neighbors, even if later columns contain closer neighbors. Each pair
+#'   is considered in both directions, so another row can supply a neighbor
+#'   before the first iteration. Random neighbors fill any remaining slots.
 #' @param n_trees The number of trees to use in the RP forest. A larger number
 #'   will give more accurate results at the cost of a longer computation time.
 #'   The default of `NULL` means that the number is chosen based on the number
@@ -71,11 +73,10 @@
 #'   the smaller the amount of progress between iterations is allowed. Default
 #'   value of `0.001` means that at least 0.1% of the neighbor graph must
 #'   be updated at each iteration.
-#' @param low_memory If `TRUE`, use a lower memory, but more
-#'   computationally expensive approach to index construction. If set to
-#'   `FALSE`, you should see a noticeable speed improvement, especially when
-#'   using a smaller number of threads, so this is worth trying if you have the
-#'   memory to spare.
+#' @param low_memory Set to `FALSE` to cache comparisons during refinement
+#'   at the cost of extra memory. The default (`TRUE`) can skip pairs
+#'   already compared in tree leaves on some builds. Compare complete
+#'   calls on your data to see which setting is faster.
 #' @param weight_by_degree If `TRUE`, then candidates for the local join are
 #'   weighted according to their in-degree, so that if there are more than
 #'   `max_candidates` in a candidate list, candidates with a smaller degree are
@@ -98,12 +99,10 @@
 #'   * `"bar"`: a simple text progress bar.
 #'   * `"dist"`: the sum of the distances in the approximate knn graph at the
 #'     end of each iteration.
-#' @param obs set to `"C"` to indicate that the input `data` orientation stores
-#'   each observation as a column. The default `"R"` means that observations are
-#'   stored in each row. Storing the data by row is usually more convenient, but
-#'   internally your data will be converted to column storage. Passing it
-#'   already column-oriented will save some memory and (a small amount of) CPU
-#'   usage.
+#' @param obs Set to `"R"` (the default) for observations in rows or
+#'   `"C"` for observations in columns. Some tree builds can read a plain
+#'   double matrix directly by row. If you transpose the data to try
+#'   `"C"`, include that step when comparing run times.
 #' @return the approximate nearest neighbor index, a list containing:
 #'    * `graph` the k-nearest neighbor graph, a list containing:
 #'        * `idx` an n by k matrix containing the nearest neighbor indices.
@@ -547,22 +546,22 @@ query_prepared_index <- function(
 #'   The reference and query data must both be sparse or both be dense.
 #'   Numeric feature values must be finite: `NA`, `NaN`, `Inf` and `-Inf`
 #'   are not allowed.
-#' @param k Number of nearest neighbors to return.
+#' @param k Number of nearest neighbors to return. With a supplied matrix or
+#'   graph in `init`, set `k = NULL` to use its width.
 #' @inheritParams graph_knn_query
 #' @param n_threads Number of threads to use.
 #' @param init Starting neighbors for each query. By default an ordinary
 #'   index uses its stored search forest, or random neighbors if it has no
 #'   forest. To choose the starting points, supply a matrix of reference
 #'   indices, a graph list with `idx` and optional `dist`, or a compatible
-#'   random projection forest. A prepared index uses its own forest and
-#'   requires `init = NULL`.
+#'   random projection forest. For a matrix or graph, supply one row per
+#'   query, nearest first. Only the first `k` columns are used, even when
+#'   `dist` is supplied. See [graph_knn_query()] for details.
+#'   A prepared index uses its own forest and requires `init = NULL`.
 #' @param verbose If `TRUE`, log information to the console.
-#' @param obs set to `"C"` to indicate that the input `data` orientation stores
-#'   each observation as a column. The default `"R"` means that observations are
-#'   stored in each row. Storing the data by row is usually more convenient, but
-#'   internally your data will be converted to column storage. Passing it
-#'   already column-oriented will save some memory and (a small amount of) CPU
-#'   usage.
+#' @param obs Set to `"R"` (the default) for one query per row or `"C"` for
+#'   one query per column. A supplied neighbor matrix still has one row
+#'   per query.
 #' @return A neighbor graph with two matrices and one row per query.
 #'  * `idx` contains the 1-based indices of the neighbors in the reference data.
 #'  * `dist` contains their distances in the requested metric.
@@ -1066,26 +1065,17 @@ random_knn <-
 #' @param k Number of nearest neighbors to return. With a supplied graph,
 #'   the default is the number of columns in its index matrix.
 #' @template metric
-#' @param init Name of the initialization strategy or initial `data` neighbor
-#'   graph to optimize. One of:
-#'   - `"rand"` random initialization (the default).
-#'   - `"tree"` use the random projection tree method of Dasgupta and Freund
-#'   (2008).
-#'   - a matrix of neighbor indices or a list containing:
-#'       - `idx` an `n` by `k` matrix containing the nearest neighbor indices.
-#'       - `dist` (optional) an `n` by `k` matrix containing the nearest
-#'       neighbor distances. If the input distances are omitted, they will be
-#'       calculated for you.
-#'
-#'   If `k` and `init` are specified as arguments to this function, and the
-#'   number of neighbors provided in `init` is not equal to `k` then:
-#'
-#'   * if `k` is smaller, only the `k` closest values in `init` are retained.
-#'   * if `k` is larger, then random neighbors will be chosen to fill `init` to
-#'   the size of `k`. Note that there is no checking if any of the random
-#'   neighbors are duplicates of what is already in `init` so effectively fewer
-#'   than `k` neighbors may be chosen for some observations under these
-#'   circumstances.
+#' @param init Use `"rand"` (the default) for random neighbors or `"tree"`
+#'   for a random projection forest (Dasgupta and Freund, 2008).
+#'   Alternatively, supply a matrix of neighbor indices or a list with
+#'   an `idx` matrix and an optional `dist` matrix of the same size.
+#'   Supply one row per observation, nearest first. Keep each distance with
+#'   its index and use the requested `metric`. Omit `dist` to calculate it.
+#'   All indices are checked. Only the first `k` columns supply starting
+#'   neighbors, even if later columns contain closer neighbors.
+#'   Each pair is considered in both directions, so another row can supply
+#'   a neighbor even when `n_iters = 0`. Random neighbors fill any remaining
+#'   slots.
 #' @param init_args a list containing arguments to pass to the random partition
 #'   forest initialization. See [rpf_knn()] for possible arguments. To avoid
 #'   inconsistences with the tree calculation and subsequent nearest neighbor
@@ -1105,11 +1095,7 @@ random_knn <-
 #'   the smaller the amount of progress between iterations is allowed. Default
 #'   value of `0.001` means that at least 0.1% of the neighbor graph must
 #'   be updated at each iteration.
-#' @param low_memory If `TRUE`, use a lower memory, but more
-#'   computationally expensive approach to index construction. If set to
-#'   `FALSE`, you should see a noticeable speed improvement, especially
-#'   when using a smaller number of threads, so this is worth trying if you have
-#'   the memory to spare.
+#' @inheritParams rnnd_build
 #' @param weight_by_degree If `TRUE`, then candidates for the local join are
 #'   weighted according to their in-degree, so that if there are more than
 #'   `max_candidates` in a candidate list, candidates with a smaller degree are
@@ -1136,12 +1122,6 @@ random_knn <-
 #'   * `"bar"`: a simple text progress bar.
 #'   * `"dist"`: the sum of the distances in the approximate knn graph at the
 #'     end of each iteration.
-#' @param obs set to `"C"` to indicate that the input `data` orientation stores
-#'   each observation as a column. The default `"R"` means that observations are
-#'   stored in each row. Storing the data by row is usually more convenient, but
-#'   internally your data will be converted to column storage. Passing it
-#'   already column-oriented will save some memory and (a small amount of) CPU
-#'   usage.
 #' @return the approximate nearest neighbor graph as a list containing:
 #'   * `idx` an n by k matrix containing the nearest neighbor indices.
 #'   * `dist` an n by k matrix containing the nearest neighbor distances.
@@ -1193,9 +1173,7 @@ random_knn <-
 #' set.seed(1337)
 #' iris_nn <- nnd_knn(iris, k = 4, metric = "euclidean", n_iters = 5, delta = 0)
 #'
-#' # A faster version of the algorithm is available that avoids repeated
-#' # distance calculations at the cost of using more RAM. Set low_memory to
-#' # FALSE to try it.
+#' # Cache comparisons during refinement at the cost of extra memory.
 #' set.seed(1337)
 #' iris_nn <- nnd_knn(iris, k = 4, metric = "euclidean", low_memory = FALSE)
 #'
@@ -1841,8 +1819,10 @@ random_knn_query <-
 #'   list from [nnd_knn()] or a square `dgCMatrix` with the outgoing neighbors
 #'   of observation `i` in column `i`. To convert a list to this format, use
 #'   `knn_to_sparse(graph, transpose = TRUE)`.
-#' @param k Number of nearest neighbors to return. Optional if `init` is
-#'   specified.
+#' @param k Number of nearest neighbors to return. With an initial matrix or
+#'   graph, the default is its width. With `init = NULL` and a graph list in
+#'   `reference_graph`, the default is the width of that graph. Otherwise
+#'   supply `k` explicitly.
 #' @template metric
 #' @param use_alt_metric If `TRUE`, use faster metrics that maintain the
 #'   ordering of distances internally (e.g. squared Euclidean distances if using
@@ -1851,28 +1831,17 @@ random_knn_query <-
 #'   numeric issue is occurring with your data in the alternative code path. If
 #'   a search forest is used for initialization via the `init` parameter, then
 #'   the metric is fetched from there and this setting is ignored.
-#' @param init Initial `query` neighbor graph to optimize. If not provided, `k`
-#'   random neighbors are created. If provided, the input format must be one of:
-#'   1. A list containing:
-#'
-#'       * `idx` an `n` by `k` matrix containing the nearest neighbor indices.
-#'       * `dist` (optional) an `n` by `k` matrix containing the nearest
-#'       neighbor distances.
-#'
-#'       If `k` and `init` are specified as arguments to this function, and the
-#'       number of neighbors provided in `init` is not equal to `k` then:
-#'
-#'       * if `k` is smaller, only the `k` closest values in `init` are
-#'       retained.
-#'       * if `k` is larger, then random neighbors will be chosen to fill
-#'       `init` to the size of `k`. Note that there is no checking if any of
-#'       the random neighbors are duplicates of what is already in `init` so
-#'       effectively fewer than `k` neighbors may be chosen for some
-#'       observations under these circumstances.
-#'
-#'       If the input distances are omitted, they will be calculated for you.
-#'  1. A random projection forest, such as that returned from [rpf_build()] or
-#'     [rpf_knn()] with `ret_forest = TRUE`.
+#' @param init Starting neighbors for each query. Use `NULL` for random
+#'   neighbors or supply a random projection forest from [rpf_build()] or
+#'   [rpf_knn()] with `ret_forest = TRUE`.
+#'   To choose the starting points, supply a matrix of reference indices or
+#'   a list with an `idx` matrix and an optional `dist` matrix of the same size.
+#'   Supply one row per query, nearest first. Keep each distance with its
+#'   index and use the requested `metric`. Omit `dist` to calculate it.
+#'   All indices are checked. The search takes the first `k` columns without
+#'   sorting, even when you supply distances. At a tie, put the neighbors
+#'   you prefer first. Random neighbors fill empty slots before the search
+#'   budget applies.
 #' @param epsilon Controls how far to explore beyond the current neighbors
 #'   during graph search (Iwasaki and Miyazaki, 2018). The search multiplies
 #'   the distance to the farthest current neighbor by `1 + epsilon` on the
@@ -1892,12 +1861,10 @@ random_knn_query <-
 #'   and filling any empty slots takes place before this budget applies.
 #' @param n_threads Number of threads to use.
 #' @param verbose If `TRUE`, log information to the console.
-#' @param obs set to `"C"` to indicate that the input `query` and `reference`
-#'   orientation stores each observation as a column (the orientation must be
-#'   consistent). The default `"R"` means that observations are stored in each
-#'   row. Storing the data by row is usually more convenient, but internally
-#'   your data will be converted to column storage. Passing it already
-#'   column-oriented will save some memory and (a small amount of) CPU usage.
+#' @param obs Set to `"R"` (the default) for observations in rows or
+#'   `"C"` for observations in columns. Use the same orientation for
+#'   `query` and `reference`. A supplied neighbor matrix still has one
+#'   row per query.
 #' @return the approximate nearest neighbor graph as a list containing:
 #'   * `idx` a `n` by `k` matrix containing the nearest neighbor indices
 #'     specifying the row of the neighbor in `reference`.
