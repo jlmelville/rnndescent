@@ -118,13 +118,16 @@ test_that("index queries recheck the current stored reference on each call", {
       before <- bad_index
       set.seed(1934)
       dqrng::dqset.seed(1934)
-      rng_before <- list(R = .Random.seed, dq = dqrng::dqrng_get_state())
+      rng_before <- list(
+        R = .Random.seed,
+        dq = dq_checkpoint(before_seed = 1934L)
+      )
       expect_error(
         rnnd_query(bad_index, input, k = 2, init = initializer),
         "^reference must contain only finite numeric feature values$"
       )
       expect_identical(
-        list(R = .Random.seed, dq = dqrng::dqrng_get_state()),
+        list(R = .Random.seed, dq = dq_checkpoint()),
         rng_before
       )
       expect_identical(bad_index, before)

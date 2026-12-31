@@ -162,7 +162,7 @@ test_that("batched leaf updates preserve squared-Euclidean ties and tails", {
       list(
         graph = graph[c("idx", "dist")],
         r = .Random.seed,
-        dq = dqrng::dqrng_get_state()
+        dq = dq_checkpoint()
       )
     }
     # With zero split depth both routes visit the same single leaf.
@@ -307,7 +307,7 @@ test_that("indexed sparse margins preserve the tree and tie RNG", {
       obs = "C",
       ret_forest = TRUE
     )
-    list(graph = graph, r = .Random.seed, dq = dqrng::dqrng_get_state())
+    list(graph = graph, r = .Random.seed, dq = dq_checkpoint())
   }
   expect_identical(run(x), run(wide))
 })
@@ -1557,7 +1557,7 @@ test_that("tree search keeps one random stream per query across split ties", {
       k = 1,
       n_threads = threads
     )
-    list(result, .Random.seed, dqrng::dqrng_get_state())
+    list(result, .Random.seed, dq_checkpoint())
   }
   for (sparse in c(FALSE, TRUE)) {
     if (sparse) {

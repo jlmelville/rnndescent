@@ -92,7 +92,7 @@ test_that("pruning controls are checked before graph construction or random draw
   set.seed(731)
   dqrng::dqset.seed(731)
   r_state <- .Random.seed
-  dq_state <- dqrng::dqrng_get_state()
+  dq_state <- dq_checkpoint(before_seed = 731L)
 
   invalid <- list(
     pruning_degree_multiplier = list(0, -Inf, NA_real_, c(1, 2), "1", TRUE),
@@ -110,7 +110,7 @@ test_that("pruning controls are checked before graph construction or random draw
     }
   }
   expect_identical(.Random.seed, r_state)
-  expect_identical(dqrng::dqrng_get_state(), dq_state)
+  expect_identical(dq_checkpoint(), dq_state)
 })
 
 test_that("infinite and NULL degree caps both disable pruning", {

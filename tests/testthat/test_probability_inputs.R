@@ -102,10 +102,10 @@ test_that("explicit RP admission rejects original negatives before RNG work", {
     for (call in calls) {
       set.seed(42)
       dqrng::dqset.seed(42)
-      before <- list(R = .Random.seed, dq = dqrng::dqrng_get_state())
+      before <- list(R = .Random.seed, dq = dq_checkpoint(before_seed = 42L))
       expect_error(call(x), "non-negative feature values in 'data'")
       expect_identical(
-        list(R = .Random.seed, dq = dqrng::dqrng_get_state()),
+        list(R = .Random.seed, dq = dq_checkpoint()),
         before
       )
     }
@@ -219,7 +219,7 @@ test_that("partially copied probability inputs reject and recover without mutati
     )
     set.seed(43)
     dqrng::dqset.seed(43)
-    before <- list(R = .Random.seed, dq = dqrng::dqrng_get_state())
+    before <- list(R = .Random.seed, dq = dq_checkpoint(before_seed = 43L))
     for (iteration in seq_len(2)) {
       expect_error(
         brute_force_knn_query(positive, negative, k = 2, metric = "hellinger"),
@@ -236,7 +236,7 @@ test_that("partially copied probability inputs reject and recover without mutati
     )
     expect_identical(list(positive = positive, negative = negative), originals)
     expect_identical(
-      list(R = .Random.seed, dq = dqrng::dqrng_get_state()),
+      list(R = .Random.seed, dq = dq_checkpoint()),
       before
     )
   }

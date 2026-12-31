@@ -601,7 +601,7 @@ test_that("degree scheduling preserves sparse reverse pruning and RNG state", {
       diversify_prob = 0.5,
       n_threads = 2L
     )
-    list(graph = result, rng = .Random.seed, dqrng = dqrng::dqrng_get_state())
+    list(graph = result, rng = .Random.seed, dqrng = dq_checkpoint())
   }
   first <- prepare(712L)
   second <- prepare(713L)
@@ -633,7 +633,7 @@ test_that("batched diversification preserves fractional pruning", {
       pruning_degree_multiplier = NULL,
       n_threads = 2L
     )
-    list(graph = result, rng = .Random.seed, dqrng = dqrng::dqrng_get_state())
+    list(graph = result, rng = .Random.seed, dqrng = dq_checkpoint())
   }
   # All stored edge lengths are small integers, so squaring and correcting
   # them can reproduce the scalar Euclidean result exactly.

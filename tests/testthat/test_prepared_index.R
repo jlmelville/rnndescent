@@ -12,7 +12,7 @@ test_that("prepared dense Euclidean queries preserve results and RNG state", {
       max_search_fraction = fraction,
       n_threads = threads
     )
-    list(result = result, rng = .Random.seed, dq = dqrng::dqrng_get_state())
+    list(result = result, rng = .Random.seed, dq = dq_checkpoint())
   }
   # Prepared indexes also accept integer flags stored in ordinary indexes.
   for (use_alt_metric in c(1L, 0L)) {
@@ -26,9 +26,9 @@ test_that("prepared dense Euclidean queries preserve results and RNG state", {
       use_alt_metric = use_alt_metric,
       n_search_trees = if (use_alt_metric) 1L else 2L
     )
-    before <- list(.Random.seed, dqrng::dqrng_get_state())
+    before <- list(.Random.seed, dq_checkpoint(before_seed = 739L))
     prepared <- rnnd_prepare(index)
-    expect_identical(list(.Random.seed, dqrng::dqrng_get_state()), before)
+    expect_identical(list(.Random.seed, dq_checkpoint()), before)
     expect_s3_class(prepared, "rnndescent_prepared_index")
     for (threads in c(0L, 2L)) {
       for (fraction in c(0, 5 / nrow(data), 1)) {
@@ -70,7 +70,7 @@ test_that("prepared dense cosine queries preserve signed distances and search bu
       max_search_fraction = fraction,
       n_threads = threads
     )
-    list(result = result, rng = .Random.seed, dq = dqrng::dqrng_get_state())
+    list(result = result, rng = .Random.seed, dq = dq_checkpoint())
   }
   for (threads in c(0L, 2L)) {
     for (fraction in c(0, 7.25 / nrow(reference), 1)) {
@@ -115,7 +115,7 @@ test_that("prepared dense cosine preserves split ties, random fill and RNG", {
       max_search_fraction = fraction,
       n_threads = threads
     )
-    list(result = result, rng = .Random.seed, dq = dqrng::dqrng_get_state())
+    list(result = result, rng = .Random.seed, dq = dq_checkpoint())
   }
   for (threads in c(0L, 2L)) {
     for (fraction in c(0, 1)) {
@@ -167,14 +167,6 @@ test_that("prepared indexes own a snapshot and reject invalid inputs", {
   restored <- unserialize(serialize(prepared, NULL))
   expect_error(rnnd_query(restored, query, k = 4L), "Call rnnd_prepare\\(\\)")
 })
-
-# Reset both generators so each comparison uses the same query seeds.
-seeded_query <- function(index, query, ...) {
-  set.seed(291L)
-  dqrng::dqset.seed(291L)
-  result <- rnnd_query(index, query, k = 6L, ...)
-  list(result = result, rng = .Random.seed, dq = dqrng::dqrng_get_state())
-}
 
 test_that("prepared queries preserve the random stream across full rows", {
   set.seed(47L)
@@ -413,9 +405,9 @@ test_that("prepared logical indexes own a snapshot and validate inputs", {
   set.seed(739L)
   data <- matrix(runif(40L * 65L) > 0.7, nrow = 40L)
   index <- rnnd_build(data, k = 6L, metric = "jaccard", n_iters = 1L)
-  before <- list(.Random.seed, dqrng::dqrng_get_state())
+  before <- list(.Random.seed, dq_checkpoint(before_seed = 739L))
   prepared <- rnnd_prepare(index)
-  expect_identical(list(.Random.seed, dqrng::dqrng_get_state()), before)
+  expect_identical(list(.Random.seed, dq_checkpoint()), before)
   expect_s3_class(prepared, "rnndescent_prepared_index")
   query <- data[1:4, , drop = FALSE]
   set.seed(401L)
@@ -589,7 +581,7 @@ test_that("prepared sparse cosine traversal preserves budgeted queries exactly",
       n_threads = threads,
       max_search_fraction = fraction
     )
-    list(result = result, rng = .Random.seed, dq = dqrng::dqrng_get_state())
+    list(result = result, rng = .Random.seed, dq = dq_checkpoint())
   }
   fractions <- c(0, 8 / nrow(data), 1)
   for (threads in c(0L, 2L)) {
@@ -612,9 +604,9 @@ test_that("prepared sparse indexes validate inputs and own their snapshot", {
     leaf_size = 3L
   )
   index$search_forest$actual_metric <- "alternative-cosine"
-  before <- list(.Random.seed, dqrng::dqrng_get_state())
+  before <- list(.Random.seed, dq_checkpoint(before_seed = 739L))
   prepared <- rnnd_prepare(index)
-  expect_identical(list(.Random.seed, dqrng::dqrng_get_state()), before)
+  expect_identical(list(.Random.seed, dq_checkpoint()), before)
 
   set.seed(291L)
   expected <- rnnd_query(index, query, k = 4L)
