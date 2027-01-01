@@ -13,14 +13,14 @@
 Source:
 [`DESCRIPTION`](https://github.com/jlmelville/rnndescent/blob/v0.3.0/DESCRIPTION)
 
-Melville J (2026). *rnndescent: Nearest Neighbor Descent Method for
+Melville J (2027). *rnndescent: Nearest Neighbor Descent Method for
 Approximate Nearest Neighbors*. R package version 0.3.0,
 <https://jlmelville.github.io/rnndescent/>.
 
     @Manual{,
       title = {rnndescent: Nearest Neighbor Descent Method for Approximate Nearest Neighbors},
       author = {James Melville},
-      year = {2026},
+      year = {2027},
       note = {R package version 0.3.0},
       url = {https://jlmelville.github.io/rnndescent/},
     }

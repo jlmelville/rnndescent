@@ -74,7 +74,8 @@
 </ul></div>
 <div class="section level3">
 <h3 id="other-changes-development-version">Other changes<a class="anchor" aria-label="anchor" href="#other-changes-development-version"></a></h3>
-<ul><li><p><code>rnnd_prepare(index, search_forest = forest)</code> lets you try a different forest from <code><a href="../reference/rpf_build.html">rpf_build()</a></code> without rebuilding the graph. You can also prepare an index built without trees.</p></li>
+<ul><li><p>Building a neighbor graph with random projection trees now limits the number of neighbor pairs held in memory at once, even when a single leaf contains many observations.</p></li>
+<li><p><code>rnnd_prepare(index, search_forest = forest)</code> lets you try a different forest from <code><a href="../reference/rpf_build.html">rpf_build()</a></code> without rebuilding the graph. You can also prepare an index built without trees.</p></li>
 <li><p>Random projection trees now give every pair of distinct observations in a node the same chance of defining the split. Rebuilding a forest or a tree-initialized graph can give different results with the same seed. Saved forests retain their original splits.</p></li>
 <li><p><code><a href="../reference/rnnd_query.html">rnnd_query()</a></code> and <code><a href="../reference/graph_knn_query.html">graph_knn_query()</a></code> now accept <code>return_distances = FALSE</code> to return the neighbor index matrix alone. This skips allocating the final distance matrix and works with both ordinary and prepared indexes.</p></li>
 <li><p>With <code>epsilon = 0</code>, <code><a href="../reference/graph_knn_query.html">graph_knn_query()</a></code> and <code><a href="../reference/rnnd_query.html">rnnd_query()</a></code> now explore neighbors at the current distance limit when it is positive. Previously, with <code>k = 1</code> the search always returned its starting point.</p></li>
