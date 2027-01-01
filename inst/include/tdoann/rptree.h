@@ -486,6 +486,45 @@ get_leaves_from_forest(const std::vector<Tree> &forest,
   return leaf_indices;
 }
 
+namespace detail {
+
+template <typename Out, typename Idx, typename Iterator, typename CalculateFour>
+void queue_leaf_row(const BaseDistance<Out, Idx> &distance,
+                    const NNHeap<Out, Idx> &current_graph, Idx p, Iterator j,
+                    Iterator leaf_end,
+                    std::vector<std::tuple<Idx, Idx, Out>> &leaf_updates,
+                    const CalculateFour &calculate_four) {
+  constexpr auto npos = static_cast<Idx>(-1);
+  constexpr bool batched = !std::is_same_v<CalculateFour, std::nullptr_t>;
+  auto queue = [&](Idx q, Out d) {
+    if (current_graph.accepts_either(p, q, d)) {
+      leaf_updates.emplace_back(p, q, d);
+    }
+  };
+
+  if constexpr (batched) {
+    for (; leaf_end - j >= 4; j += 4) {
+      const std::array<Idx, 4> targets{j[0], j[1], j[2], j[3]};
+      const auto distances = calculate_four(p, targets);
+      // Preserve the scalar insertion order for tied distances.
+      for (std::size_t lane = 0; lane < targets.size(); ++lane) {
+        queue(targets[lane], distances[lane]);
+      }
+    }
+  }
+  for (; j != leaf_end; ++j) {
+    Idx q = *j;
+    if constexpr (!batched) {
+      if (q == npos) {
+        break;
+      }
+    }
+    queue(q, distance.calculate(p, q));
+  }
+}
+
+} // namespace detail
+
 template <typename Out, typename Idx, typename CalculateFour = std::nullptr_t>
 void generate_leaf_updates(
     const BaseDistance<Out, Idx> &distance,
@@ -513,64 +552,44 @@ void generate_leaf_updates(
           break;
         }
       }
-      auto queue = [&](Idx q, Out d) {
-        if (current_graph.accepts_either(p, q, d)) {
-          leaf_updates.emplace_back(p, q, d);
-        }
-      };
-
-      // if neighbor_begin == 0 then we consider an item to be a neighbor of
-      // itself, otherwise neighbor_begin = 1 and only non-degenerate pairs
-      // are considered
-      auto j = i + neighbor_begin;
-      if constexpr (batched) {
-        for (; leaf_end - j >= 4; j += 4) {
-          const std::array<Idx, 4> targets{j[0], j[1], j[2], j[3]};
-          const auto distances = calculate_four(p, targets);
-          // Preserve the scalar insertion order for tied distances.
-          for (std::size_t lane = 0; lane < targets.size(); ++lane) {
-            queue(targets[lane], distances[lane]);
-          }
-        }
-      }
-      for (; j != leaf_end; ++j) {
-        Idx q = *j;
-        if constexpr (!batched) {
-          if (q == npos) {
-            break;
-          }
-        }
-        queue(q, distance.calculate(p, q));
-      }
+      detail::queue_leaf_row(distance, current_graph, p, i + neighbor_begin,
+                             leaf_end, leaf_updates, calculate_four);
     }
   }
 }
 
-template <typename Out, typename Idx, typename CalculateFour = std::nullptr_t>
-void init_rp_tree(const BaseDistance<Out, Idx> &distance,
-                  NNHeap<Out, Idx> &current_graph,
-                  const std::vector<Idx> &leaves, std::size_t max_leaf_size,
-                  bool include_self, std::size_t n_threads,
-                  ProgressBase &progress, const Executor &executor,
-                  const CalculateFour &calculate_four = nullptr) {
+namespace detail {
 
-  constexpr std::size_t batch_size = 65536;
-  const std::size_t n_leaves = leaves.size() / max_leaf_size;
-  std::vector<std::vector<std::tuple<Idx, Idx, Out>>> updates(
-      std::min(n_leaves, batch_size));
+// Cap the possible offers before scoring, including when every pair qualifies.
+// Earlier application only tightens cutoffs. Keep offer order at each endpoint.
+template <std::size_t MaxPairs, typename Out, typename Idx,
+          typename CalculateFour>
+void init_rp_tree_bounded(const BaseDistance<Out, Idx> &distance,
+                          NNHeap<Out, Idx> &current_graph,
+                          const std::vector<Idx> &leaves,
+                          std::size_t max_leaf_size, bool include_self,
+                          std::size_t n_threads, ProgressBase &progress,
+                          const Executor &executor,
+                          const CalculateFour &calculate_four) {
+  constexpr std::size_t max_slots = 65536;
+  constexpr std::size_t piece_size = std::min(MaxPairs, std::size_t{1024});
+  static_assert(piece_size >= 4 && piece_size % 4 == 0,
+                "Keep four-target groups intact");
+  progress.set_n_iters(1);
+  if (!max_leaf_size || max_leaf_size > leaves.size()) {
+    return;
+  }
+  const auto n_leaves = leaves.size() / max_leaf_size;
+  const std::size_t neighbor_begin = include_self ? 0 : 1;
+  // Each leaf offers at most width * (width + 1) / 2 pairs, including self.
+  // Divide in stages so even a very wide leaf cannot overflow that product.
+  const auto leaves_per_batch =
+      std::min(max_slots, 2 * MaxPairs / max_leaf_size / (max_leaf_size + 1));
+  const auto slots = leaves_per_batch
+                         ? std::min(n_leaves, leaves_per_batch)
+                         : std::min(max_slots, MaxPairs / piece_size);
+  std::vector<std::vector<std::tuple<Idx, Idx, Out>>> updates(slots);
 
-  // if include_self = true, then an item can be a neighbor of itself
-  std::size_t neighbor_begin = include_self ? 0 : 1;
-
-  auto worker = [&distance, &current_graph, &leaves, &updates, neighbor_begin,
-                 max_leaf_size,
-                 &calculate_four](std::size_t begin, std::size_t end) {
-    // Each worker receives a subrange of a single dispatch batch.
-    const auto batch_begin = begin - begin % batch_size;
-    generate_leaf_updates(distance, current_graph, leaves, max_leaf_size,
-                          updates, neighbor_begin, begin, end, batch_begin,
-                          calculate_four);
-  };
   auto after_worker = [&](std::size_t begin, std::size_t end) {
     const auto count = end - begin;
     if (n_threads <= 1) {
@@ -605,10 +624,87 @@ void init_rp_tree(const BaseDistance<Out, Idx> &distance,
       updates[i].clear();
     }
   };
-  ExecutionParams exec_params{batch_size};
-  progress.set_n_iters(1);
-  dispatch_work(worker, after_worker, n_leaves, n_threads, exec_params,
-                progress, executor);
+  if (leaves_per_batch) {
+    auto worker = [&](std::size_t begin, std::size_t end) {
+      const auto batch_begin = begin - begin % leaves_per_batch;
+      generate_leaf_updates(distance, current_graph, leaves, max_leaf_size,
+                            updates, neighbor_begin, begin, end, batch_begin,
+                            calculate_four);
+    };
+    dispatch_work(worker, after_worker, n_leaves, n_threads,
+                  ExecutionParams{leaves_per_batch}, progress, executor);
+    return;
+  }
+
+  // A single leaf exceeds the budget. Queue consecutive pieces of pivot rows,
+  // starting at the same target as full-leaf scoring. Only the tail of a row
+  // may use scalar scores when calculate_four is available.
+  struct Piece {
+    Idx pivot;
+    const Idx *first;
+    const Idx *last;
+  };
+  std::vector<Piece> pieces;
+  pieces.reserve(slots);
+  auto score = [&](std::size_t begin, std::size_t end) {
+    for (auto i = begin; i < end; ++i) {
+      const auto &part = pieces[i];
+      queue_leaf_row(distance, current_graph, part.pivot, part.first, part.last,
+                     updates[i], calculate_four);
+    }
+  };
+  auto flush = [&]() {
+    if (n_threads) {
+      executor.parallel_for(0, pieces.size(), score, n_threads, 1);
+    } else {
+      score(0, pieces.size());
+    }
+    if (progress.check_interrupt()) {
+      return false;
+    }
+    after_worker(0, pieces.size());
+    pieces.clear();
+    return !progress.check_interrupt();
+  };
+  progress.set_n_batches(n_leaves);
+  for (std::size_t n = 0; n < n_leaves; ++n) {
+    const auto *first = leaves.data() + n * max_leaf_size;
+    const auto *last =
+        std::find(first, first + max_leaf_size, static_cast<Idx>(-1));
+    for (auto i = first; i < last; ++i) {
+      for (auto j = i + neighbor_begin; j < last;) {
+        const auto count =
+            std::min(piece_size, static_cast<std::size_t>(last - j));
+        pieces.push_back({*i, j, j + count});
+        j += count;
+        if (pieces.size() == slots && !flush()) {
+          return;
+        }
+      }
+    }
+    if (n + 1 == n_leaves && !pieces.empty() && !flush()) {
+      return;
+    }
+    if (progress.check_interrupt()) {
+      return;
+    }
+    progress.batch_finished();
+  }
+}
+
+} // namespace detail
+
+template <typename Out, typename Idx, typename CalculateFour = std::nullptr_t>
+void init_rp_tree(const BaseDistance<Out, Idx> &distance,
+                  NNHeap<Out, Idx> &current_graph,
+                  const std::vector<Idx> &leaves, std::size_t max_leaf_size,
+                  bool include_self, std::size_t n_threads,
+                  ProgressBase &progress, const Executor &executor,
+                  const CalculateFour &calculate_four = nullptr) {
+  // 2^22 proposals cost 48 MiB for 12-byte tuples, before vector slack.
+  detail::init_rp_tree_bounded<1U << 22U>(
+      distance, current_graph, leaves, max_leaf_size, include_self, n_threads,
+      progress, executor, calculate_four);
 }
 
 template <typename Out, typename Idx, typename CalculateFour = std::nullptr_t>

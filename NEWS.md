@@ -24,6 +24,10 @@
 
 ## Other changes
 
+* Building a neighbor graph with random projection trees now limits the
+  number of neighbor pairs held in memory at once, even when a single
+  leaf contains many observations.
+
 * `rnnd_prepare(index, search_forest = forest)` lets you try a different
   forest from `rpf_build()` without rebuilding the graph. You can also
   prepare an index built without trees.

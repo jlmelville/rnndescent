@@ -38,6 +38,12 @@ public:
         trees > std::numeric_limits<std::size_t>::max() - (block - 1)) {
       return std::nullopt;
     }
+    // At least one tree needs this zero-based label, even with perfectly
+    // balanced leaf counts. Check individual trees during validation below.
+    const auto n_leaves = leaves.size() / width;
+    if ((n_leaves - 1) / trees > std::numeric_limits<Label>::max()) {
+      return std::nullopt;
+    }
     const auto stride = (trees + block - 1) / block * block;
     LeafCoverage result(stride);
     if (rows > result.labels.max_size() / stride) {
