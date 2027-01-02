@@ -282,6 +282,11 @@ query.</p>
 <p>Is it worth preparing the index? Try timing a typical set of batches
 with the ordinary index. Then time the same batches with a prepared
 index, including the time to call <code><a href="../reference/rnnd_prepare.html">rnnd_prepare()</a></code> once.</p>
+<p>For repeated queries on a dense numeric cosine index, also try
+<code>rnnd_prepare(index, compact = TRUE)</code>, especially at higher
+recall. It uses extra memory and can change which neighbors you find.
+Compare both total time and neighbor overlap on a sample of your
+queries.</p>
 </div>
 <div class="section level2">
 <h2 id="how-good-are-the-neighbors">How good are the neighbors?<a class="anchor" aria-label="anchor" href="#how-good-are-the-neighbors"></a>

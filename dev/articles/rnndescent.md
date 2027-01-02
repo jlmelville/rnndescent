@@ -239,6 +239,11 @@ index, including the time to call
 [`rnnd_prepare()`](https://jlmelville.github.io/rnndescent/dev/reference/rnnd_prepare.md)
 once.
 
+For repeated queries on a dense numeric cosine index, also try
+`rnnd_prepare(index, compact = TRUE)`, especially at higher recall. It
+uses extra memory and can change which neighbors you find. Compare both
+total time and neighbor overlap on a sample of your queries.
+
 ## How good are the neighbors?
 
 Find the exact neighbors for a sample of queries by brute force. For

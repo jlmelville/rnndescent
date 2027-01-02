@@ -3,13 +3,13 @@
 find the nearest neighbors of a query set of observations, using a
 back-tracking search with the search size determined by the method of
 Iwasaki and Miyazaki (2018). For further control over the search effort, the
-total number of distance calculations can also be bounded, similar to the
-method of Harwood and Drummond (2016)."><meta property="og:description" content="Takes a nearest neighbor index produced by rnnd_build() and uses it to
+number of distance calculations during graph traversal can also be bounded,
+similar to the method of Harwood and Drummond (2016)."><meta property="og:description" content="Takes a nearest neighbor index produced by rnnd_build() and uses it to
 find the nearest neighbors of a query set of observations, using a
 back-tracking search with the search size determined by the method of
 Iwasaki and Miyazaki (2018). For further control over the search effort, the
-total number of distance calculations can also be bounded, similar to the
-method of Harwood and Drummond (2016)."><meta name="robots" content="noindex"></head><body>
+number of distance calculations during graph traversal can also be bounded,
+similar to the method of Harwood and Drummond (2016)."><meta name="robots" content="noindex"></head><body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
 
 
@@ -71,8 +71,8 @@ method of Harwood and Drummond (2016)."><meta name="robots" content="noindex"></
 find the nearest neighbors of a query set of observations, using a
 back-tracking search with the search size determined by the method of
 Iwasaki and Miyazaki (2018). For further control over the search effort, the
-total number of distance calculations can also be bounded, similar to the
-method of Harwood and Drummond (2016).</p>
+number of distance calculations during graph traversal can also be bounded,
+similar to the method of Harwood and Drummond (2016).</p>
     </div>
 
     <div class="section level2">
@@ -191,7 +191,11 @@ With <code>return_distances = FALSE</code>, the result is the integer matrix
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
-    <p>To estimate recall, run <code><a href="brute_force_knn_query.html">brute_force_knn_query()</a></code> on a sample of your
+    <p>For a handle prepared with <code>compact = TRUE</code> in <code><a href="rnnd_prepare.html">rnnd_prepare()</a></code>,
+<code>max_search_fraction</code> limits graph traversal. The final cosine distance
+calculations are separate from this budget. A zero budget returns the
+same starting neighbors as ordinary preparation with the same seeds.</p>
+<p>To estimate recall, run <code><a href="brute_force_knn_query.html">brute_force_knn_query()</a></code> on a sample of your
 queries using the full reference data, the same metric and the same <code>k</code>.
 Compare the two results for those queries with <code><a href="neighbor_overlap.html">neighbor_overlap()</a></code>.
 Both searches convert numeric inputs to single precision. For dense

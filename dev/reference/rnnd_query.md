@@ -5,9 +5,9 @@ Takes a nearest neighbor index produced by
 and uses it to find the nearest neighbors of a query set of
 observations, using a back-tracking search with the search size
 determined by the method of Iwasaki and Miyazaki (2018). For further
-control over the search effort, the total number of distance
-calculations can also be bounded, similar to the method of Harwood and
-Drummond (2016).
+control over the search effort, the number of distance calculations
+during graph traversal can also be bounded, similar to the method of
+Harwood and Drummond (2016).
 
 ## Usage
 
@@ -128,6 +128,12 @@ metric. With `return_distances = FALSE`, the result is the integer
 matrix `idx` alone.
 
 ## Details
+
+For a handle prepared with `compact = TRUE` in
+[`rnnd_prepare()`](https://jlmelville.github.io/rnndescent/dev/reference/rnnd_prepare.md),
+`max_search_fraction` limits graph traversal. The final cosine distance
+calculations are separate from this budget. A zero budget returns the
+same starting neighbors as ordinary preparation with the same seeds.
 
 To estimate recall, run
 [`brute_force_knn_query()`](https://jlmelville.github.io/rnndescent/dev/reference/brute_force_knn_query.md)

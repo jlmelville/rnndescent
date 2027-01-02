@@ -33,6 +33,11 @@
 
 ### Other changes
 
+- For repeated queries on a dense numeric cosine index, try
+  `rnnd_prepare(index, compact = TRUE)`. This can speed up searches at
+  higher recall, at the cost of extra preparation time and memory.
+  Neighbor IDs can change. Returned distances use the original vectors.
+
 - Building a neighbor graph with random projection trees now limits the
   number of neighbor pairs held in memory at once, even when a single
   leaf contains many observations.

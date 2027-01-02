@@ -10,7 +10,7 @@ the sparse metrics with either explicit or implicit search forests.
 ## Usage
 
 ``` r
-rnnd_prepare(index, search_forest = NULL)
+rnnd_prepare(index, search_forest = NULL, compact = FALSE)
 ```
 
 ## Arguments
@@ -29,6 +29,12 @@ rnnd_prepare(index, search_forest = NULL)
   rebuilding the graph, or to prepare an index built without trees. Use
   the same reference data in the same order and the same `metric` as the
   index. The forest's `use_alt_metric` setting applies to the search.
+
+- compact:
+
+  If `TRUE`, use an extra 8-bit copy of the reference data to search the
+  graph. Available for dense numeric indexes built with
+  `metric = "cosine"` and at most 133,144 features. Defaults to `FALSE`.
 
 ## Value
 
@@ -54,9 +60,22 @@ Preparation applies any metric-specific reference preprocessing once.
 For dense `"spearmanr"`, the native snapshot stores reference ranks and
 queries rank their features once for distance scoring. Dense logical
 preparation packs the reference once and packs only the incoming queries
-on subsequent calls. Graph traversal uses the same distance kernels as
-ordinary queries. Floating-point rounding can differ for dense numeric
-indexes and may affect the ordering of near ties.
+on subsequent calls. By default, traversal uses the same distance
+kernels as ordinary queries. Floating-point rounding can differ for
+dense numeric indexes and may affect the ordering of near ties.
+
+Consider `compact = TRUE` for repeated batches of cosine queries,
+especially at higher recall (for example, `epsilon = 0.2`). Preparing
+the extra copy takes time and uses one additional byte per reference
+value plus four bytes per observation. For a single batch, the default
+is usually faster.
+
+Compact search uses the original data to choose starting neighbors and
+recompute cosine distances for the final candidates. It can return
+different neighbors. The number of candidates grows with the requested
+`k`, so you can reuse one handle for different values of `k`. Check
+recall on a sample of your queries as described in
+[`rnnd_query()`](https://jlmelville.github.io/rnndescent/dev/reference/rnnd_query.md).
 
 ## See also
 
@@ -108,5 +127,44 @@ rnnd_query(prepared2, query, k = 5)
 #> [3,] 0.3162279 0.5291503 0.5567767 0.5830953 0.5916078
 #> [4,] 0.2449488 0.3316626 0.3741660 0.3872982 0.4123106
 #> [5,] 0.4358899 0.4472136 0.6164414 0.6855654 0.7071068
+#> 
+
+# Prepare once for repeated cosine queries.
+cosine_index <- rnnd_build(reference, k = 15, metric = "cosine")
+compact <- rnnd_prepare(cosine_index, compact = TRUE)
+rnnd_query(compact, query, k = 15, epsilon = 0.2)
+#> $idx
+#>      [,1] [,2] [,3] [,4] [,5] [,6] [,7] [,8] [,9] [,10] [,11] [,12] [,13] [,14]
+#> [1,]   75   72   66   51   70   58   59   53   55    52    68    62    61    65
+#> [2,]   61   55   59   54   53   70   75   51   63    68    74    73    72    64
+#> [3,]   54   55   64   53   56   73   74   59   60    70    62    52    57    61
+#> [4,]   64   60   57   56   62   52   53   55   67    54    74    70    59    71
+#> [5,]   66   72   51   75   58   70   65   59   68    53    52    55    61    63
+#>      [,15]
+#> [1,]    54
+#> [2,]    69
+#> [3,]    75
+#> [4,]    75
+#> [5,]    62
+#> 
+#> $dist
+#>              [,1]         [,2]         [,3]         [,4]         [,5]
+#> [1,] 3.224611e-05 3.707409e-05 4.965067e-05 0.0000513792 0.0003195405
+#> [2,] 4.345179e-05 2.487898e-04 2.667308e-04 0.0003099442 0.0003719330
+#> [3,] 2.788901e-04 3.810525e-04 4.308820e-04 0.0005521774 0.0008595586
+#> [4,] 2.351999e-04 3.661513e-04 3.966093e-04 0.0004388690 0.0005402565
+#> [5,] 6.592870e-04 7.330775e-04 8.556247e-04 0.0009368062 0.0010043383
+#>              [,6]         [,7]         [,8]         [,9]        [,10]
+#> [1,] 0.0003296137 0.0003834963 0.0004258752 0.0006752610 0.0006768107
+#> [2,] 0.0003951788 0.0008370876 0.0009573698 0.0010535121 0.0011062026
+#> [3,] 0.0010521412 0.0010647178 0.0011841655 0.0011923909 0.0012387633
+#> [4,] 0.0006120801 0.0006312728 0.0008219481 0.0008232594 0.0009937286
+#> [5,] 0.0016805530 0.0017096400 0.0018214583 0.0018443465 0.0024465322
+#>             [,11]       [,12]       [,13]       [,14]       [,15]
+#> [1,] 0.0008574724 0.001186967 0.001248538 0.001384735 0.001446366
+#> [2,] 0.0011284947 0.001346350 0.001387954 0.001428545 0.001443088
+#> [3,] 0.0013310313 0.001351833 0.001359701 0.001377821 0.001690507
+#> [4,] 0.0010312200 0.001265585 0.001336455 0.001515090 0.001571894
+#> [5,] 0.0024644136 0.003039956 0.003120661 0.003363609 0.003449559
 #> 
 ```
