@@ -311,6 +311,9 @@ rnnd_build <- function(
 #'   built without trees. Use the same reference data in the same order and
 #'   the same `metric` as the index. The forest's `use_alt_metric` setting
 #'   applies to the search.
+#' @param compact If `TRUE`, use an extra 8-bit copy of the reference data
+#'   to search the graph. Available for dense numeric indexes built with
+#'   `metric = "cosine"` and at most 133,144 features. Defaults to `FALSE`.
 #' @return A prepared index handle for use in the current R session.
 #' @details
 #' The handle owns a snapshot of the reference, search graph and forest. Changes
@@ -329,9 +332,20 @@ rnnd_build <- function(
 #' For dense `"spearmanr"`, the native snapshot stores reference ranks and
 #' queries rank their features once for distance scoring. Dense logical
 #' preparation packs the reference once and packs only the incoming queries
-#' on subsequent calls. Graph traversal uses the same distance kernels as
+#' on subsequent calls. By default, traversal uses the same distance kernels as
 #' ordinary queries. Floating-point rounding can differ for dense numeric
 #' indexes and may affect the ordering of near ties.
+#'
+#' Consider `compact = TRUE` for repeated batches of cosine queries, especially
+#' at higher recall (for example, `epsilon = 0.2`). Preparing the extra copy
+#' takes time and uses one additional byte per reference value plus four bytes
+#' per observation. For a single batch, the default is usually faster.
+#'
+#' Compact search uses the original data to choose starting neighbors and
+#' recompute cosine distances for the final candidates. It can return different
+#' neighbors. The number of candidates grows with the requested `k`, so you can
+#' reuse one handle for different values of `k`. Check recall on a sample of
+#' your queries as described in [rnnd_query()].
 #' @seealso [rnnd_query()], [rnnd_build()], [rpf_build()]
 #' @examples
 #' reference <- iris[1:75, 1:4]
@@ -344,10 +358,18 @@ rnnd_build <- function(
 #' forest <- rpf_build(reference, n_trees = 2, leaf_size = 15)
 #' prepared2 <- rnnd_prepare(index, search_forest = forest)
 #' rnnd_query(prepared2, query, k = 5)
+#'
+#' # Prepare once for repeated cosine queries.
+#' cosine_index <- rnnd_build(reference, k = 15, metric = "cosine")
+#' compact <- rnnd_prepare(cosine_index, compact = TRUE)
+#' rnnd_query(compact, query, k = 15, epsilon = 0.2)
 #' @export
-rnnd_prepare <- function(index, search_forest = NULL) {
+rnnd_prepare <- function(index, search_forest = NULL, compact = FALSE) {
   if (!is.list(index)) {
     stop("index must be an index from rnnd_build()")
+  }
+  if (!isTRUE(compact) && !isFALSE(compact)) {
+    stop("compact must be TRUE or FALSE")
   }
   reference <- index$data
   forest <- if (is.null(search_forest)) index$search_forest else search_forest
@@ -393,6 +415,9 @@ rnnd_prepare <- function(index, search_forest = NULL) {
   check_index_forest_metric(index, forest)
   metric <- forest$original_metric
   actual_metric <- forest_scoring_metric(forest)
+  if (compact && (sparse || logical_index || actual_metric != "cosine")) {
+    stop("compact = TRUE requires a dense numeric cosine index")
+  }
   use_alt_metric <- forest$use_alt_metric
   if (
     !identical(
@@ -444,7 +469,7 @@ rnnd_prepare <- function(index, search_forest = NULL) {
     ))
   }
   structure(
-    rnn_prepare_dense_index(reference, graph, forest, actual_metric),
+    rnn_prepare_dense_index(reference, graph, forest, actual_metric, compact),
     class = "rnndescent_prepared_index",
     metric_correction = metric_correction
   )
@@ -539,8 +564,8 @@ query_prepared_index <- function(
 #' find the nearest neighbors of a query set of observations, using a
 #' back-tracking search with the search size determined by the method of
 #' Iwasaki and Miyazaki (2018). For further control over the search effort, the
-#' total number of distance calculations can also be bounded, similar to the
-#' method of Harwood and Drummond (2016).
+#' number of distance calculations during graph traversal can also be bounded,
+#' similar to the method of Harwood and Drummond (2016).
 #'
 #' @param index A nearest neighbor index produced by
 #'   [rnnd_build()] or a prepared index from
@@ -581,6 +606,11 @@ query_prepared_index <- function(
 #'   per query.
 #' @inherit graph_knn_query return
 #' @details
+#' For a handle prepared with `compact = TRUE` in [rnnd_prepare()],
+#' `max_search_fraction` limits graph traversal. The final cosine distance
+#' calculations are separate from this budget. A zero budget returns the
+#' same starting neighbors as ordinary preparation with the same seeds.
+#'
 #' To estimate recall, run [brute_force_knn_query()] on a sample of your
 #' queries using the full reference data, the same metric and the same `k`.
 #' Compare the two results for those queries with [neighbor_overlap()].

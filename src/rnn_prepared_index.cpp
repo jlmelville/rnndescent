@@ -15,9 +15,13 @@
 
 #include <Rcpp.h>
 
+#include "rnn_compact.h"
+#include "rnn_distance.h"
 #include "rnn_prepared_index.h"
 #include "rnn_rptree_from_r.h"
 #include "rnn_util.h"
+#include "tdoann/distance.h"
+#include "tdoann/distancebase.h"
 
 using Rcpp::IntegerVector;
 using Rcpp::List;
@@ -92,7 +96,8 @@ void rnn_release_prepared_indexes() {
 
 // [[Rcpp::export(rng = false)]]
 SEXP rnn_prepare_dense_index(const NumericMatrix &reference, const List &graph,
-                             const List &forest, const std::string &metric) {
+                             const List &forest, const std::string &metric,
+                             bool compact = false) {
   using Index = rnndescent::PreparedDenseIndex;
   if (reference.nrow() == 0 || reference.ncol() == 0) {
     Rcpp::stop("Expected a nonempty dense numeric reference");
@@ -100,6 +105,11 @@ SEXP rnn_prepare_dense_index(const NumericMatrix &reference, const List &graph,
   auto [calculate, preprocess] =
       get_dense_distance_funcs<Index::In, Index::Out>(metric);
   const auto ndim = static_cast<std::size_t>(reference.nrow());
+  using Codes = rnndescent::compact::Codes;
+  if (compact && ndim > Codes::max_features) {
+    Rcpp::stop("Compact cosine search supports at most " +
+               std::to_string(Codes::max_features) + " features");
+  }
   validate_haversine_ndim(ndim, metric);
   auto search_forest =
       r_to_search_forest<Index::In, Index::Idx>(forest, reference.ncol(), ndim);
@@ -115,9 +125,14 @@ SEXP rnn_prepare_dense_index(const NumericMatrix &reference, const List &graph,
     rnndescent::rank_dense_observations(data, ndim);
     calculate = tdoann::correlation<Index::Out, tdoann::DataIt<Index::In>>;
   }
+  std::unique_ptr<Codes> compact_reference;
+  if (compact) {
+    compact_reference =
+        std::make_unique<Codes>(data.cbegin(), search_graph.n_points, ndim);
+  }
   auto index = std::make_unique<Index>(
       Index{std::move(data), std::move(search_graph), std::move(search_forest),
-            ndim, metric, calculate, preprocess});
+            ndim, metric, calculate, preprocess, std::move(compact_reference)});
   return register_prepared_index(std::move(index),
                                  rnndescent::prepared_index_tag());
 }

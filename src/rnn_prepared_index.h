@@ -16,11 +16,18 @@
 
 #include <Rcpp.h>
 
+#include "rnn_compact.h"
 #include "rnn_distance.h"
+#include "rnn_util.h"
+#include "tdoann/bitvec.h"
+#include "tdoann/distance.h"
+#include "tdoann/distancebase.h"
+#include "tdoann/distancebin.h"
 #include "tdoann/nngraph.h"
 #include "tdoann/rptree.h"
 #include "tdoann/rptreeimplicit.h"
 #include "tdoann/rptreesparse.h"
+#include "tdoann/sparse.h"
 
 namespace rnndescent {
 
@@ -47,6 +54,7 @@ struct PreparedDenseIndex {
   std::string metric;
   tdoann::DistanceFunc<In, Out> calculate;
   tdoann::PreprocessFunc<In> preprocess;
+  std::unique_ptr<compact::Codes> compact_reference;
 };
 
 inline auto prepared_index_tag() -> SEXP {

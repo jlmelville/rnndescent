@@ -29,6 +29,7 @@
 
 #include "bvset.h"
 #include "distancebase.h"
+#include "heap.h"
 #include "nbrqueue.h"
 #include "nngraph.h"
 #include "parallel.h"
@@ -43,13 +44,15 @@
 
 namespace tdoann {
 
-template <typename Out, typename Idx, typename CalculateFour>
+template <typename Out, typename Idx, typename CalculateFour,
+          typename Discard = std::nullptr_t>
 void nn_query(const SparseAdjacency<Idx> &search_graph,
               NNHeap<Out, Idx> &nn_heap, const BaseDistance<Out, Idx> &distance,
               double epsilon, std::size_t max_distance_calculations,
               std::vector<std::size_t> &distance_counts, std::size_t n_threads,
               ProgressBase &progress, const Executor &executor,
-              const CalculateFour &calculate_four) {
+              const CalculateFour &calculate_four,
+              const Discard &discard = nullptr) {
   if (search_graph.n_points != distance.get_nx()) {
     throw std::invalid_argument(
         "Search graph size must match the reference data");
@@ -57,7 +60,7 @@ void nn_query(const SparseAdjacency<Idx> &search_graph,
   auto worker = [&](std::size_t begin, std::size_t end) {
     non_search_query(nn_heap, distance, search_graph, epsilon,
                      max_distance_calculations, distance_counts, begin, end,
-                     calculate_four);
+                     calculate_four, discard);
   };
   progress.set_n_iters(1);
   ExecutionParams exec_params{100 * std::max<std::size_t>(1, n_threads)};
@@ -82,14 +85,16 @@ auto pop(std::priority_queue<T, Container, Compare> &queue) -> T {
   return result;
 }
 
-template <typename Out, typename Idx, typename CalculateFour>
+template <typename Out, typename Idx, typename CalculateFour,
+          typename Discard = std::nullptr_t>
 void non_search_query(NNHeap<Out, Idx> &current_graph,
                       const BaseDistance<Out, Idx> &distance,
                       const SparseAdjacency<Idx> &search_graph, double epsilon,
                       std::size_t max_distance_calculations,
                       std::vector<std::size_t> &distance_counts,
                       std::size_t begin, std::size_t end,
-                      const CalculateFour &calculate_four) {
+                      const CalculateFour &calculate_four,
+                      const Discard &discard = nullptr) {
   constexpr auto npos = static_cast<Idx>(-1);
   constexpr bool batched = !std::is_same_v<CalculateFour, std::nullptr_t>;
 
@@ -127,11 +132,23 @@ void non_search_query(NNHeap<Out, Idx> &current_graph,
       auto vertex_idx = vertex.second;
       const std::size_t max_candidates = search_graph.n_nbrs(vertex_idx);
       auto accept = [&](Idx candidate_idx, Out dist) {
-        if (static_cast<double>(dist) >= distance_bound) {
+        const bool out_of_range = static_cast<double>(dist) >= distance_bound;
+        const bool accepted =
+            !out_of_range && current_graph.accepts(query_idx, dist);
+        if constexpr (!std::is_same_v<Discard, std::nullptr_t>) {
+          // Keep rejected or evicted IDs without widening the walk.
+          if (accepted) {
+            discard(query_idx, current_graph.index(query_idx, 0),
+                    current_graph.max_distance(query_idx));
+          } else {
+            discard(query_idx, candidate_idx, dist);
+          }
+        }
+        if (out_of_range) {
           return;
         }
         // The visited set already excludes every ID in the result heap.
-        if (current_graph.accepts(query_idx, dist)) {
+        if (accepted) {
           current_graph.unchecked_push(query_idx, dist, candidate_idx);
         }
         seed_set.emplace(dist, candidate_idx);

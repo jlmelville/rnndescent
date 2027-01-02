@@ -96,10 +96,15 @@ Takes a nearest neighbor index produced by \code{\link[=rnnd_build]{rnnd_build()
 find the nearest neighbors of a query set of observations, using a
 back-tracking search with the search size determined by the method of
 Iwasaki and Miyazaki (2018). For further control over the search effort, the
-total number of distance calculations can also be bounded, similar to the
-method of Harwood and Drummond (2016).
+number of distance calculations during graph traversal can also be bounded,
+similar to the method of Harwood and Drummond (2016).
 }
 \details{
+For a handle prepared with \code{compact = TRUE} in \code{\link[=rnnd_prepare]{rnnd_prepare()}},
+\code{max_search_fraction} limits graph traversal. The final cosine distance
+calculations are separate from this budget. A zero budget returns the
+same starting neighbors as ordinary preparation with the same seeds.
+
 To estimate recall, run \code{\link[=brute_force_knn_query]{brute_force_knn_query()}} on a sample of your
 queries using the full reference data, the same metric and the same \code{k}.
 Compare the two results for those queries with \code{\link[=neighbor_overlap]{neighbor_overlap()}}.

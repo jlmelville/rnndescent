@@ -4,7 +4,7 @@
 \alias{rnnd_prepare}
 \title{Prepare an index for repeated queries}
 \usage{
-rnnd_prepare(index, search_forest = NULL)
+rnnd_prepare(index, search_forest = NULL, compact = FALSE)
 }
 \arguments{
 \item{index}{An index from \code{\link[=rnnd_build]{rnnd_build()}}.}
@@ -15,6 +15,10 @@ size or tree depth without rebuilding the graph, or to prepare an index
 built without trees. Use the same reference data in the same order and
 the same \code{metric} as the index. The forest's \code{use_alt_metric} setting
 applies to the search.}
+
+\item{compact}{If \code{TRUE}, use an extra 8-bit copy of the reference data
+to search the graph. Available for dense numeric indexes built with
+\code{metric = "cosine"} and at most 133,144 features. Defaults to \code{FALSE}.}
 }
 \value{
 A prepared index handle for use in the current R session.
@@ -44,9 +48,20 @@ Preparation applies any metric-specific reference preprocessing once.
 For dense \code{"spearmanr"}, the native snapshot stores reference ranks and
 queries rank their features once for distance scoring. Dense logical
 preparation packs the reference once and packs only the incoming queries
-on subsequent calls. Graph traversal uses the same distance kernels as
+on subsequent calls. By default, traversal uses the same distance kernels as
 ordinary queries. Floating-point rounding can differ for dense numeric
 indexes and may affect the ordering of near ties.
+
+Consider \code{compact = TRUE} for repeated batches of cosine queries, especially
+at higher recall (for example, \code{epsilon = 0.2}). Preparing the extra copy
+takes time and uses one additional byte per reference value plus four bytes
+per observation. For a single batch, the default is usually faster.
+
+Compact search uses the original data to choose starting neighbors and
+recompute cosine distances for the final candidates. It can return different
+neighbors. The number of candidates grows with the requested \code{k}, so you can
+reuse one handle for different values of \code{k}. Check recall on a sample of
+your queries as described in \code{\link[=rnnd_query]{rnnd_query()}}.
 }
 \examples{
 reference <- iris[1:75, 1:4]
@@ -59,6 +74,11 @@ rnnd_query(prepared, query, k = 5)
 forest <- rpf_build(reference, n_trees = 2, leaf_size = 15)
 prepared2 <- rnnd_prepare(index, search_forest = forest)
 rnnd_query(prepared2, query, k = 5)
+
+# Prepare once for repeated cosine queries.
+cosine_index <- rnnd_build(reference, k = 15, metric = "cosine")
+compact <- rnnd_prepare(cosine_index, compact = TRUE)
+rnnd_query(compact, query, k = 15, epsilon = 0.2)
 }
 \seealso{
 \code{\link[=rnnd_query]{rnnd_query()}}, \code{\link[=rnnd_build]{rnnd_build()}}, \code{\link[=rpf_build]{rpf_build()}}

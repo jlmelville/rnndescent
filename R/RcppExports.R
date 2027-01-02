@@ -101,8 +101,8 @@ rnn_release_prepared_indexes <- function() {
     invisible(.Call(`_rnndescent_rnn_release_prepared_indexes`))
 }
 
-rnn_prepare_dense_index <- function(reference, graph, forest, metric) {
-    .Call(`_rnndescent_rnn_prepare_dense_index`, reference, graph, forest, metric)
+rnn_prepare_dense_index <- function(reference, graph, forest, metric, compact = FALSE) {
+    .Call(`_rnndescent_rnn_prepare_dense_index`, reference, graph, forest, metric, compact)
 }
 
 rnn_prepare_logical_index <- function(reference, graph, forest, metric) {

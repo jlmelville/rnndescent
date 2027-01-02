@@ -38,8 +38,19 @@
 
 #include <Rcpp.h>
 
+#include "rnndescent/random.h"
+#include "tdoann/distance.h"
+#include "tdoann/distancebase.h"
+#include "tdoann/distancebin.h"
+#include "tdoann/heap.h"
+#include "tdoann/nngraph.h"
+#include "tdoann/rptree.h"
+#include "tdoann/rptreeimplicit.h"
+#include "tdoann/rptreesearch.h"
+#include "tdoann/rptreesparse.h"
 #include "tdoann/search.h"
 
+#include "rnn_compact.h"
 #include "rnn_distance.h"
 #include "rnn_distance_batch.h"
 #include "rnn_heaptor.h"
@@ -73,14 +84,12 @@ std::string fmt_double(double d, int precision = 2) {
   return oss.str();
 }
 
-template <typename Out, typename Idx, typename CalculateFour = std::nullptr_t,
-          typename PrepareTraversal = std::nullptr_t>
-RObject nn_query_impl(const tdoann::BaseDistance<Out, Idx> &distance,
-                      const tdoann::SparseAdjacency<Idx> &search_graph,
-                      const IntegerMatrix &nn_idx, const NumericMatrix &nn_dist,
-                      const QueryOptions &options,
-                      const CalculateFour &calculate_four = nullptr,
-                      const PrepareTraversal &prepare_traversal = nullptr) {
+template <typename Out, typename Idx, typename Traverse>
+RObject
+query_with_traversal(const tdoann::BaseDistance<Out, Idx> &distance,
+                     const tdoann::SparseAdjacency<Idx> &search_graph,
+                     const IntegerMatrix &nn_idx, const NumericMatrix &nn_dist,
+                     const QueryOptions &options, const Traverse &traverse) {
   const auto n_threads = options.n_threads;
   const auto verbose = options.verbose;
   const auto max_search_fraction = options.max_search_fraction;
@@ -96,17 +105,12 @@ RObject nn_query_impl(const tdoann::BaseDistance<Out, Idx> &distance,
   // replace missing data with randomly chosen neighbors so all points have
   // k initial guesses
   fill_random(nn_heap, distance, n_threads, verbose, options.fill);
-  if constexpr (!std::is_same_v<PrepareTraversal, std::nullptr_t>) {
-    prepare_traversal();
-  }
 
   std::vector<std::size_t> distance_counts(nn_heap.n_points, 0);
-
   RParallelExecutor executor;
   RPProgress progress(verbose);
-  tdoann::nn_query(search_graph, nn_heap, distance, options.epsilon,
-                   max_distance_calculations, distance_counts, n_threads,
-                   progress, executor, calculate_four);
+  traverse(nn_heap, max_distance_calculations, distance_counts, progress,
+           executor);
 
   if (verbose) {
     std::size_t min_count = 0UL;
@@ -147,6 +151,27 @@ RObject nn_query_impl(const tdoann::BaseDistance<Out, Idx> &distance,
     return heap_indices_to_r(nn_heap);
   }
   return sorted_heap_to_r(nn_heap);
+}
+
+template <typename Out, typename Idx, typename CalculateFour = std::nullptr_t,
+          typename PrepareTraversal = std::nullptr_t>
+RObject nn_query_impl(const tdoann::BaseDistance<Out, Idx> &distance,
+                      const tdoann::SparseAdjacency<Idx> &search_graph,
+                      const IntegerMatrix &nn_idx, const NumericMatrix &nn_dist,
+                      const QueryOptions &options,
+                      const CalculateFour &calculate_four = nullptr,
+                      const PrepareTraversal &prepare_traversal = nullptr) {
+  auto traverse = [&](auto &heap, auto budget, auto &counts, auto &progress,
+                      const auto &executor) {
+    if constexpr (!std::is_same_v<PrepareTraversal, std::nullptr_t>) {
+      prepare_traversal();
+    }
+    tdoann::nn_query(search_graph, heap, distance, options.epsilon, budget,
+                     counts, options.n_threads, progress, executor,
+                     calculate_four);
+  };
+  return query_with_traversal(distance, search_graph, nn_idx, nn_dist, options,
+                              traverse);
 }
 
 template <typename Out, typename Idx, typename CalculateFour = std::nullptr_t,
@@ -569,10 +594,21 @@ RObject rnn_query_prepared(SEXP handle, const NumericMatrix &query, uint32_t k,
   rnndescent::PreparedIndexQuery distance(index, query);
   const auto [indices, distances] = prepared_query_seeds(
       index.forest, distance, k, n_threads, verbose, convert_seed_distances);
+  const QueryOptions options{epsilon,          max_search_fraction,
+                             n_threads,        verbose,
+                             return_distances, RandomFill::shuffle_prefix};
+  if (index.compact_reference) {
+    auto traverse = [&](auto &heap, auto budget, auto &counts, auto &progress,
+                        const auto &executor) {
+      rnndescent::compact::traverse(heap, distance, *index.compact_reference,
+                                    index.ndim, index.graph, epsilon, budget,
+                                    counts, n_threads, progress, executor);
+    };
+    return query_with_traversal(distance, index.graph, indices, distances,
+                                options, traverse);
+  }
   return dense_query_impl(distance, index.graph, indices, distances,
-                          index.metric, index.ndim,
-                          {epsilon, max_search_fraction, n_threads, verbose,
-                           return_distances, RandomFill::shuffle_prefix});
+                          index.metric, index.ndim, options);
 }
 
 // [[Rcpp::export(rng = false)]]

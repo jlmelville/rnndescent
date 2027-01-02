@@ -433,15 +433,16 @@ BEGIN_RCPP
 END_RCPP
 }
 // rnn_prepare_dense_index
-SEXP rnn_prepare_dense_index(const NumericMatrix& reference, const List& graph, const List& forest, const std::string& metric);
-RcppExport SEXP _rnndescent_rnn_prepare_dense_index(SEXP referenceSEXP, SEXP graphSEXP, SEXP forestSEXP, SEXP metricSEXP) {
+SEXP rnn_prepare_dense_index(const NumericMatrix& reference, const List& graph, const List& forest, const std::string& metric, bool compact);
+RcppExport SEXP _rnndescent_rnn_prepare_dense_index(SEXP referenceSEXP, SEXP graphSEXP, SEXP forestSEXP, SEXP metricSEXP, SEXP compactSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::traits::input_parameter< const NumericMatrix& >::type reference(referenceSEXP);
     Rcpp::traits::input_parameter< const List& >::type graph(graphSEXP);
     Rcpp::traits::input_parameter< const List& >::type forest(forestSEXP);
     Rcpp::traits::input_parameter< const std::string& >::type metric(metricSEXP);
-    rcpp_result_gen = Rcpp::wrap(rnn_prepare_dense_index(reference, graph, forest, metric));
+    Rcpp::traits::input_parameter< bool >::type compact(compactSEXP);
+    rcpp_result_gen = Rcpp::wrap(rnn_prepare_dense_index(reference, graph, forest, metric, compact));
     return rcpp_result_gen;
 END_RCPP
 }
@@ -1067,7 +1068,7 @@ static const R_CallMethodDef CallEntries[] = {
     {"_rnndescent_rnn_merge_graph_lists", (DL_FUNC) &_rnndescent_rnn_merge_graph_lists, 2},
     {"_rnndescent_rnn_degree_prune", (DL_FUNC) &_rnndescent_rnn_degree_prune, 3},
     {"_rnndescent_rnn_release_prepared_indexes", (DL_FUNC) &_rnndescent_rnn_release_prepared_indexes, 0},
-    {"_rnndescent_rnn_prepare_dense_index", (DL_FUNC) &_rnndescent_rnn_prepare_dense_index, 4},
+    {"_rnndescent_rnn_prepare_dense_index", (DL_FUNC) &_rnndescent_rnn_prepare_dense_index, 5},
     {"_rnndescent_rnn_prepare_logical_index", (DL_FUNC) &_rnndescent_rnn_prepare_logical_index, 4},
     {"_rnndescent_rnn_prepare_sparse_index", (DL_FUNC) &_rnndescent_rnn_prepare_sparse_index, 7},
     {"_rnndescent_rnn_sparse_random_knn", (DL_FUNC) &_rnndescent_rnn_sparse_random_knn, 9},
